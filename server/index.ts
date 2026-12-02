@@ -3,6 +3,8 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { and, eq, gt, lte, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import { drafts } from './drafts';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { db } from './db';
@@ -70,6 +72,7 @@ app.use('/api/admin/*', async (c, next) => {
   return c.json({ error: 'Для входа в кабинет введите код мастера.' }, 401);
 });
 
+app.route('/api/admin/parties', drafts);
 app.get('/api/admin/cabinet', c => c.json({ title: 'Кабинет мастера' }));
 app.post('/api/admin/logout', async c => {
   await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash(getCookie(c, sessionName)!)));
@@ -80,6 +83,10 @@ app.post('/api/admin/logout', async c => {
 app.get('/', serveStatic({ path: './dist/index.html' }));
 app.get('/assets/*', serveStatic({ root: './dist' }));
 app.onError((error, c) => {
+  if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);
+  const cause = error.cause as { code?: string; constraint_name?: string } | undefined;
+  if (cause?.constraint_name === 'character_party_number') return c.json({ error: 'Этот номер уже занят в партии.' }, 409);
+  if (cause?.code === '23503') return c.json({ error: 'Проверьте принадлежность записей к партии.' }, 400);
   console.error('Ошибка обработки запроса:', error.name);
   return c.json({ error: 'Сервер временно недоступен. Попробуйте ещё раз.' }, 500);
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, Field } from './controls';
+import { Cabinet } from './cabinet';
 import './style.css';
 
 type Screen = 'loading' | 'login' | 'cabinet' | 'unavailable';
@@ -37,7 +38,12 @@ function App() {
     }
   }
 
-  useEffect(() => { void openCabinet(); }, []);
+  useEffect(() => {
+    void openCabinet();
+    const ended = () => { setScreen('login'); setNotice('Сеанс завершён. Войдите ещё раз.'); };
+    window.addEventListener('master-session-ended', ended);
+    return () => window.removeEventListener('master-session-ended', ended);
+  }, []);
 
   async function login(event: FormEvent) {
     event.preventDefault();
@@ -68,6 +74,7 @@ function App() {
     try {
       const response = await post('/api/admin/logout');
       if (!response.ok && response.status !== 401) throw new Error();
+      history.replaceState(null, '', location.pathname);
       setScreen('login');
     } catch {
       setNotice(networkError);
@@ -93,11 +100,15 @@ function App() {
       </form>
     </>}
     {screen === 'cabinet' && <>
-      <h1>{title}</h1>
-      <Button disabled={busy} onClick={logout}>{busy ? 'Выходим…' : 'Выйти'}</Button>
+      <header className="masthead"><span>{title}</span>
+        <Button className="quiet" disabled={busy} onClick={logout}>{busy ? 'Выходим…' : 'Выйти'}</Button>
+      </header>
+      <Cabinet />
     </>}
     {notice && <p className="message" role="alert">{notice}</p>}
   </main>;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(new URLSearchParams(location.search).has('party')
+  ? <main><h1>Вход в партию</h1><p>Вход игроков будет доступен позже.</p></main>
+  : <App />);
