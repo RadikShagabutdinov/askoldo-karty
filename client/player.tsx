@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Button, Field } from './controls';
 import { SaveForm } from './draft-forms';
 import { useRefresh } from './refresh';
@@ -11,6 +11,8 @@ type Card = { status: 'waiting' } | {
   status: 'started'; number: string; trait1: string; trait2: string; entries: Entry[];
 };
 
+class PlayerConnectionError extends Error {}
+
 async function playerRequest<T>(path: string, body?: Record<string, unknown>): Promise<T> {
   let response: Response;
   try {
@@ -19,18 +21,55 @@ async function playerRequest<T>(path: string, body?: Record<string, unknown>): P
       ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     });
   } catch {
-    throw new Error('Не удалось связаться с сервером. Проверьте соединение.');
+    throw new PlayerConnectionError('Не удалось связаться с сервером. Проверьте соединение.');
   }
   if (response.status === 204) return undefined as T;
   if (response.status === 401 && body === undefined) return null as T;
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw new Error(data?.error ?? 'Не удалось получить ответ сервера.');
+  if (response.status >= 500 || !data) {
+    throw new PlayerConnectionError(data?.error ?? 'Не удалось получить ответ сервера.');
+  }
+  if (!response.ok) throw new Error(data.error ?? 'Не удалось получить ответ сервера.');
   return data;
 }
 
 function entryKey(entry: Entry) { return entry.kind + '/' + entry.id; }
 function entryTitle(entry: Entry) { return entry.kind === 'item' ? 'Предмет № ' + entry.itemNumber : entry.name; }
-function availability(entry: Entry) { return entry.kind === 'free' ? 'Доступно' : 'Закрыто'; }
+function availability(entry: Entry) { return entry.body === undefined ? 'Закрыто' : 'Доступно'; }
+
+function PinForm({ url, refresh }: { url: string; refresh: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [pinError, setPinError] = useState('');
+  const [connectionError, setConnectionError] = useState('');
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const pin = new FormData(event.currentTarget).get('pin');
+    setBusy(true);
+    setPinError('');
+    setConnectionError('');
+    try {
+      await playerRequest(url, { pin });
+      await refresh();
+    } catch (reason) {
+      if (reason instanceof PlayerConnectionError) setConnectionError(reason.message);
+      else setPinError((reason as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <form onSubmit={submit}>
+    <Field label="PIN с наклейки" name="pin" type="password" inputMode="numeric" autoComplete="off"
+      pattern="[0-9]+" maxLength={256} required readOnly={busy} error={pinError}
+      onChange={() => { setPinError(''); setConnectionError(''); }} />
+    {connectionError && <p className="message" role="alert">{connectionError}</p>}
+    <Button type="submit" disabled={busy}>
+      {busy ? 'Открываем…' : connectionError ? 'Повторить' : 'Открыть воспоминание'}
+    </Button>
+  </form>;
+}
 
 export function Player({ partyId }: { partyId: string }) {
   const base = '/api/player/parties/' + encodeURIComponent(partyId);
@@ -88,8 +127,9 @@ export function Player({ partyId }: { partyId: string }) {
       <h1>{entryTitle(entry)}</h1>
       <p className="subtitle">{availability(entry)}</p>
       {entry.hint && <p className="memory-copy">{entry.hint}</p>}
-      {entry.kind === 'free' ? <div className="memory-body memory-copy">{entry.body || 'Текст пока не добавлен.'}</div>
-        : <p>{entry.kind === 'item' ? 'Для открытия нужен PIN с наклейки на предмете.' : 'Мастер откроет воспоминание после отыгрыша сцены.'}</p>}
+      {entry.body !== undefined ? <div className="memory-body memory-copy">{entry.body || 'Текст пока не добавлен.'}</div>
+        : entry.kind === 'item' ? <PinForm key={entry.id} url={base + '/memories/' + entry.id + '/open'} refresh={refresh} />
+        : <p>Мастер откроет воспоминание после отыгрыша сцены.</p>}
     </article> : <>
       <h1>Персонаж № {card.number}</h1>
       <p className="subtitle">{card.trait1} · {card.trait2}</p>

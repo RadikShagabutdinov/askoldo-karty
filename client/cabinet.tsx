@@ -174,7 +174,7 @@ function RunningParty({ draft, route }: { draft: Draft; route: string[] }) {
   const path = base + '/characters/' + personId;
   const entries = person ? [
     ...draft.memories.filter(m => m.characterId === person.id).map(m => ({
-      ...m, source: 'memory', available: m.kind === 'free'
+      ...m, source: 'memory', available: m.kind === 'free' || Boolean(m.openedAt)
     })),
     ...draft.members.filter(m => m.characterId === person.id).map(m => ({
       ...m, id: m.sceneId, source: 'scene', available: false,

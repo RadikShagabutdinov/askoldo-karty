@@ -43,6 +43,9 @@ export const memories = pgTable('memory', {
   body: text().notNull(),
   itemNumber: text('item_number'),
   pinHash: text('pin_hash'),
+  openedAt: timestamp('opened_at', { withTimezone: true }),
+  pinAttempts: integer('pin_attempts').notNull().default(0),
+  pinWindowStart: timestamp('pin_window_start', { withTimezone: true }),
   version: integer().notNull().default(1)
 }, t => [
   check('memory_item_fields', sql`(${t.kind} = 'free' and ${t.itemNumber} is null and ${t.pinHash} is null) or

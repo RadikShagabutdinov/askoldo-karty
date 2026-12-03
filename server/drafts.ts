@@ -88,7 +88,7 @@ drafts.post('/', async c => {
 });
 
 const { codeHash, codeBox, ...characterFields } = getTableColumns(characters);
-const { pinHash, ...memoryFields } = getTableColumns(memories);
+const { pinHash, pinAttempts, pinWindowStart, ...memoryFields } = getTableColumns(memories);
 
 drafts.get('/:party', async c => {
   const id = uuid(c.req.param('party'));

@@ -22,6 +22,13 @@
       "when": 1796286057403,
       "tag": "0002_light_morbius",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796288255619,
+      "tag": "0003_item_memories",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,19 @@ const sessionSeconds = 12 * 60 * 60;
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 const uuidPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const dummyCodeHash = 'scrypt-v1$' + '0'.repeat(32) + '$' + '0'.repeat(128);
+const pinWindowMs = 60_000;
+const pinAttemptLimit = 5;
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+function playerCharacter(tx: Transaction, token: string, partyId: string) {
+  return tx.select({ id: characters.id, number: characters.number, trait1: characters.trait1,
+    trait2: characters.trait2, startedAt: parties.startedAt }).from(playerSessions)
+    .innerJoin(characters, eq(characters.id, playerSessions.characterId))
+    .innerJoin(parties, eq(parties.id, characters.partyId))
+    .where(and(eq(playerSessions.tokenHash, tokenHash(token)), eq(parties.id, partyId),
+      gt(playerSessions.expiresAt, sql`now()`)));
+}
 
 player.use('/:party/*', async (c, next) => {
   if (!uuidPattern.test(c.req.param('party'))) return c.json({ error: 'Проверьте ссылку на партию.' }, 404);
@@ -77,16 +90,12 @@ player.get('/:party/card', async c => {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return c.json({ error: 'Войдите в партию.' }, 401);
 
   const card = await db.transaction(async tx => {
-    const [person] = await tx.select({ id: characters.id, number: characters.number, trait1: characters.trait1,
-      trait2: characters.trait2, startedAt: parties.startedAt }).from(playerSessions)
-      .innerJoin(characters, eq(characters.id, playerSessions.characterId))
-      .innerJoin(parties, eq(parties.id, characters.partyId))
-      .where(and(eq(playerSessions.tokenHash, tokenHash(token)), eq(parties.id, partyId), gt(playerSessions.expiresAt, sql`now()`)));
+    const [person] = await playerCharacter(tx, token, partyId);
     if (!person) return null;
     if (!person.startedAt) return { status: 'waiting' };
     const entries = await tx.select({
       id: memories.id, kind: memories.kind, name: memories.name, hint: memories.hint, itemNumber: memories.itemNumber,
-      body: sql<string | null>`case when ${memories.kind} = 'free' then ${memories.body} end`
+      body: sql<string | null>`case when ${memories.kind} = 'free' or ${memories.openedAt} is not null then ${memories.body} end`
     }).from(memories).where(eq(memories.characterId, person.id))
       .orderBy(asc(memories.kind), asc(memories.name), asc(memories.id));
     const assigned = await tx.select({ id: scenes.id, name: scenes.name, hint: sceneMembers.hint }).from(sceneMembers)
@@ -102,6 +111,53 @@ player.get('/:party/card', async c => {
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
   return card ? c.json(card) : c.json({ error: 'Войдите в партию.' }, 401);
+});
+
+player.post('/:party/memories/:id/open', bodyLimit({ maxSize: 4096 }), async c => {
+  const token = getCookie(c, sessionName);
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return c.json({ error: 'Войдите в партию.' }, 401);
+  const partyId = c.req.param('party').toLowerCase();
+  const memoryId = c.req.param('id');
+  if (!uuidPattern.test(memoryId)) return c.json({ error: 'Ячейка не найдена.' }, 404);
+  const request = await c.req.json().catch(() => null);
+  const pin: unknown = request?.pin;
+  if (typeof pin !== 'string' || !/^\d{1,256}$/.test(pin)) {
+    return c.json({ error: 'Введите PIN с наклейки цифрами.' }, 400);
+  }
+
+  return db.transaction(async tx => {
+    const [person] = await playerCharacter(tx, token, partyId).for('share', { of: parties });
+    if (!person) return c.json({ error: 'Войдите в партию.' }, 401);
+    if (!person.startedAt) return c.json({ error: 'Дождитесь начала партии.' }, 409);
+
+    const [memory] = await tx.select({
+      body: memories.body, pinHash: memories.pinHash, openedAt: memories.openedAt,
+      pinAttempts: memories.pinAttempts, pinWindowStart: memories.pinWindowStart
+    }).from(memories).where(and(eq(memories.id, memoryId), eq(memories.characterId, person.id),
+      eq(memories.kind, 'item'))).for('update');
+    if (!memory?.pinHash) return c.json({ error: 'Ячейка не найдена.' }, 404);
+
+    const now = new Date();
+    const windowEnd = (memory.pinWindowStart?.getTime() ?? 0) + pinWindowMs;
+    const inWindow = now.getTime() < windowEnd;
+    if (inWindow && memory.pinAttempts >= pinAttemptLimit) {
+      c.header('Retry-After', String(Math.ceil((windowEnd - now.getTime()) / 1000)));
+      return c.json({ error: 'Слишком много попыток. Попробуйте через минуту.' }, 429);
+    }
+    if (!await verifyCode(pin, memory.pinHash)) {
+      await tx.update(memories).set({
+        pinAttempts: inWindow ? memory.pinAttempts + 1 : 1,
+        pinWindowStart: inWindow ? memory.pinWindowStart : now
+      }).where(eq(memories.id, memoryId));
+      return c.json({ error: 'Неверный PIN. Проверьте цифры на наклейке.' }, 422);
+    }
+    if (memory.openedAt) return c.json({ body: memory.body, openedAt: memory.openedAt });
+
+    const [opened] = await tx.update(memories).set({
+      openedAt: sql`clock_timestamp()`, pinAttempts: 0, pinWindowStart: null
+    }).where(eq(memories.id, memoryId)).returning({ body: memories.body, openedAt: memories.openedAt });
+    return c.json(opened);
+  });
 });
 
 player.post('/:party/logout', async c => {
