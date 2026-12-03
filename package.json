@@ -7,10 +7,10 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "start": "node --import tsx server/index.ts",
+    "start": "node --env-file-if-exists=.env --import tsx server/index.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --import tsx server/migrate.ts",
-    "admin:setup": "node --import tsx server/setup.ts"
+    "db:migrate": "node --env-file-if-exists=.env --import tsx server/migrate.ts",
+    "admin:setup": "node --env-file-if-exists=.env --import tsx server/setup.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.19.0",
