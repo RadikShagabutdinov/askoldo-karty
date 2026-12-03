@@ -1,0 +1,24 @@
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Button } from './button';
+
+export function SubmitForm({ children, label, pendingLabel, save }: {
+  children: ReactNode; label: string; pendingLabel: string; save: (data: FormData) => Promise<void>
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
+    try { await save(data); }
+    catch (reason) { setError((reason as Error).message); }
+    finally { setBusy(false); }
+  }
+  return <form onSubmit={submit}>
+    <fieldset className="form-fields" disabled={busy}>{children}</fieldset>
+    {error && <p className="message" role="alert">{error}</p>}
+    <Button type="submit" disabled={busy}>{busy ? pendingLabel : label}</Button>
+  </form>;
+}
