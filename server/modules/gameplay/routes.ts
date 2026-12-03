@@ -5,6 +5,7 @@ import { readPlayerToken } from '../auth';
 import { missing } from '../party-preparation';
 import { editEntry } from './edit-entry';
 import { openItem } from './open-item';
+import { openScene } from './open-scene';
 import { readCard } from './read-card';
 import { startParty } from './start-party';
 
@@ -12,6 +13,9 @@ export const masterGameplayRoutes = new Hono()
   .post('/:party/start', async c => {
     const result = await startParty(uuid(c.req.param('party')));
     return c.json(result, 'error' in result ? 409 : 200);
+  })
+  .post('/:party/scenes/:scene/open', async c => {
+    return c.json(await openScene(uuid(c.req.param('party')), uuid(c.req.param('scene'))));
   })
   .post('/:party/characters/:character/entries/:kind/:entry', async c => {
     const partyId = uuid(c.req.param('party'));

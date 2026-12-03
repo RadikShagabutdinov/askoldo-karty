@@ -50,9 +50,12 @@ h2 small { font: normal 1rem/1.4 sans-serif; }
 .share button { margin: .7rem .7rem .7rem 0; }
 .rows { display: grid; }
 .list-row { min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .65rem .15rem; border-bottom: 1px solid var(--edge); text-decoration: none; color: var(--ink); }
-.list-row:hover { background: var(--tile); }
+.list-row:any-link:hover { background: var(--tile); }
 .list-row small { display: block; }
 .list-row > span:last-child { color: var(--soft); font-size: 1.4rem; }
+.scene-row { flex-wrap: wrap; gap: .5rem 1rem; }
+.scene-details { flex: 1 1 10rem; min-width: 0; }
+.scene-error { flex-basis: 100%; }
 .form-fields, .participants, .fragment { min-inline-size: 0; display: grid; gap: 1rem; margin: 0; padding: 0; border: 0; }
 .participants, .fragment { margin-top: 1rem; }
 legend { padding: 0 0 .8rem; }

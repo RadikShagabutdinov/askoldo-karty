@@ -2,7 +2,7 @@ import type { Character } from './character';
 import type { EditableEntry, Memory, PlayerEntry } from './memory';
 
 export type Party = { id: string; name: string; startedAt: string | null };
-export type Scene = { id: string; name: string; version: number };
+export type Scene = { id: string; name: string; version: number; openedAt: string | null };
 export type Member = { characterId: string; sceneId: string; hint: string; body: string; version: number };
 export type Draft = Party & { people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };
 
@@ -15,9 +15,9 @@ export function characterEntries(draft: Draft, characterId: string): EditableEnt
     ...draft.memories.filter(memory => memory.characterId === characterId).map(memory => ({
       ...memory, source: 'memory' as const, available: memory.kind === 'free' || Boolean(memory.openedAt)
     })),
-    ...draft.members.filter(member => member.characterId === characterId).map(member => ({
-      ...member, id: member.sceneId, source: 'scene' as const, available: false,
-      name: draft.scenes.find(scene => scene.id === member.sceneId)!.name
-    }))
+    ...draft.members.filter(member => member.characterId === characterId).map(member => {
+      const scene = draft.scenes.find(scene => scene.id === member.sceneId)!;
+      return { ...member, id: scene.id, source: 'scene' as const, name: scene.name, available: Boolean(scene.openedAt) };
+    })
   ];
 }

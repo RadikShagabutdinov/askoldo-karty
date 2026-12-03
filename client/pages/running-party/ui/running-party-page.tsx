@@ -1,9 +1,10 @@
 import type { Draft } from '../../../entities/game';
+import { OpenScene } from '../../../features/open-scene';
 import { PlayerLink } from '../../../features/share-party';
 import { partyPath } from '../../../shared/navigation';
 import { Back, Row } from '../../../shared/ui';
 
-export function RunningPartyPage({ draft }: { draft: Draft }) {
+export function RunningPartyPage({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
   const base = partyPath(draft.id);
   return <>
     <Back path="/">К списку партий</Back>
@@ -12,9 +13,16 @@ export function RunningPartyPage({ draft }: { draft: Draft }) {
     <PlayerLink partyId={draft.id} />
     <section>
       <h2>Сцены</h2>
-      <div className="rows">{draft.scenes.map(scene => <div className="list-row" key={scene.id}><div>
-        {scene.name}<small>Подготовлена · участников {draft.members.filter(member => member.sceneId === scene.id).length}</small>
-      </div></div>)}</div>
+      <div className="rows">{draft.scenes.map(scene => {
+        const memberIds = new Set(draft.members.filter(member => member.sceneId === scene.id).map(member => member.characterId));
+        const numbers = draft.people.filter(person => memberIds.has(person.id)).map(person => '№ ' + person.number);
+        return <div className="list-row scene-row" key={scene.id}>
+          <div className="scene-details">{scene.name}<small>Участники {numbers.join(', ')}</small></div>
+          {scene.openedAt
+            ? <small role="status">Открыта</small>
+            : <OpenScene partyId={draft.id} sceneId={scene.id} refresh={refresh} />}
+        </div>;
+      })}</div>
       {!draft.scenes.length && <p>В партии нет сцен.</p>}
     </section>
     <section>

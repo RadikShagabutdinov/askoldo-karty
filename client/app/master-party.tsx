@@ -9,7 +9,7 @@ export function MasterParty({ draft, segments, refresh }: {
   const person = group === 'characters' ? draft.people.find(character => character.id === id) : undefined;
 
   if (draft.startedAt) {
-    if (!person) return <RunningPartyPage draft={draft} />;
+    if (!person) return <RunningPartyPage draft={draft} refresh={refresh} />;
     const entries = characterEntries(draft, person.id);
     const entry = section === 'entries'
       ? entries.find(item => item.source === entryKind && item.id === entryId)

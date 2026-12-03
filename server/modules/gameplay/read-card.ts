@@ -12,16 +12,19 @@ export function readCard(partyId: string, token: string) {
       body: sql<string | null>`case when ${memories.kind} = 'free' or ${memories.openedAt} is not null then ${memories.body} end`
     }).from(memories).where(eq(memories.characterId, person.id))
       .orderBy(asc(memories.kind), asc(memories.name), asc(memories.id));
-    const assigned = await tx.select({ id: scenes.id, name: scenes.name, hint: sceneMembers.hint }).from(sceneMembers)
+    const assigned = await tx.select({
+      id: scenes.id, name: scenes.name, hint: sceneMembers.hint,
+      body: sql<string | null>`case when ${scenes.openedAt} is not null then ${sceneMembers.body} end`
+    }).from(sceneMembers)
       .innerJoin(scenes, and(eq(scenes.id, sceneMembers.sceneId), eq(scenes.partyId, sceneMembers.partyId)))
       .where(and(eq(sceneMembers.characterId, person.id), eq(sceneMembers.partyId, partyId)))
       .orderBy(asc(scenes.name), asc(scenes.id));
     return {
       status: 'started', number: person.number, trait1: person.trait1, trait2: person.trait2,
       entries: [
-        ...entries.map(({ body, ...entry }) => body === null ? entry : { ...entry, body }),
-        ...assigned.map(entry => ({ ...entry, kind: 'scene', itemNumber: null }))
-      ]
+        ...entries,
+        ...assigned.map(entry => ({ ...entry, kind: 'scene' as const, itemNumber: null }))
+      ].map(({ body, ...entry }) => body === null ? entry : { ...entry, body })
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }
