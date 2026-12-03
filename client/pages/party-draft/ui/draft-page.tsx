@@ -12,9 +12,9 @@ export function DraftPage({ draft, refresh }: { draft: Draft; refresh: () => Pro
 
   return <>
     <Back path="/">К списку партий</Back>
-    <h1>{draft.name}</h1><p className="subtitle">Черновик партии</p>
+    <h1>{draft.name}</h1><p className="subtitle">{draft.run > 1 ? 'Ожидание старта' : 'Черновик партии'}</p>
     <PlayerLink partyId={draft.id} />
-    <StartParty partyId={draft.id} refresh={refresh} />
+    <StartParty run={draft.run} partyId={draft.id} refresh={refresh} />
     <a className="action" href={'#' + base + '/music'}>Музыка партии</a>
     <section>
       <div className="section-head"><h2>Сцены <small>{draft.scenes.length}</small></h2>

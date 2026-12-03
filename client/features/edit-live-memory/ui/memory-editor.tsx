@@ -3,8 +3,8 @@ import { Availability, masterParties, masterRequest, type EditableEntry } from '
 import { go, partyPath } from '../../../shared/navigation';
 import { Area, Back, SubmitForm } from '../../../shared/ui';
 
-export function MemoryEditor({ entry, partyId, characterId }: {
-  entry: EditableEntry; partyId: string; characterId: string;
+export function MemoryEditor({ run, entry, partyId, characterId }: {
+  run: number; entry: EditableEntry; partyId: string; characterId: string;
 }) {
   const path = partyPath(partyId) + '/characters/' + characterId;
   const url = masterParties + '/' + partyId + '/characters/' + characterId + '/entries/' + entry.source + '/' + entry.id;
@@ -17,7 +17,7 @@ export function MemoryEditor({ entry, partyId, characterId }: {
       Текст изменился. Чтобы загрузить сохранённый вариант, вернитесь к персонажу и откройте ячейку снова.
     </p>}
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить воспоминание" save={async data => {
-      await masterRequest(url, { ...Object.fromEntries(data), version: original.version });
+      await masterRequest(url, { ...Object.fromEntries(data), version: original.version, run });
       go(path);
     }}>
       <Area label="Подсказка" name="hint" defaultValue={original.hint} />

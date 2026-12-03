@@ -5,3 +5,5 @@ dist/
 /.master-code
 .DS_Store
 /private-media/
+/.env.rehearsal*
+/rehearsal-backups/

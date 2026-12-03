@@ -4,10 +4,10 @@ import type { EditableEntry, Memory, PlayerEntry } from './memory';
 export type Party = { id: string; name: string; startedAt: string | null };
 export type Scene = { id: string; name: string; version: number; openedAt: string | null };
 export type Member = { characterId: string; sceneId: string; imageFile: string | null; hint: string; body: string; version: number };
-export type Draft = Party & { people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };
+export type Draft = Party & { run: number; people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };
 
 export type Card = { status: 'waiting' } | {
-  status: 'started'; number: string; trait1: string; trait2: string; entries: PlayerEntry[];
+  status: 'started'; run: number; number: string; trait1: string; trait2: string; entries: PlayerEntry[];
 };
 
 export function characterEntries(draft: Draft, characterId: string): EditableEntry[] {

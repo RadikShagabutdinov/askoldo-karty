@@ -24,7 +24,7 @@ export function MasterParty({ draft, segments, refresh }: {
     const entry = section === 'entries'
       ? entries.find(item => item.source === entryKind && item.id === entryId)
       : undefined;
-    return <RunningCharacter partyId={draft.id} person={person} entries={entries} entry={entry} />;
+    return <RunningCharacter run={draft.run} partyId={draft.id} person={person} entries={entries} entry={entry} />;
   }
 
   if (!group) return <DraftPage draft={draft} refresh={refresh} />;

@@ -1,10 +1,12 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { characters, db, parties } from '../../shared/db';
+import { requireRun } from './party-run';
 import { lockParty } from '../party-preparation';
 
-export function startParty(partyId: string) {
+export function startParty(partyId: string, run: number) {
   return db.transaction(async tx => {
     const party = await lockParty(tx, partyId);
+    requireRun(party.run, run);
     if (party.startedAt) return { startedAt: party.startedAt };
     const people = await tx.select({ number: characters.number, trait1: characters.trait1,
       trait2: characters.trait2, hasCode: sql<boolean>`${characters.codeHash} is not null` })

@@ -39,7 +39,7 @@ export function PlayerApp({ partyId, hash, clearHash }: {
     {card === null && <PlayerLoginPage partyId={partyId} refresh={refresh} />}
     {card?.status === 'waiting' && <PlayerWaitingPage />}
     {card?.status === 'started' && (entry
-      ? <PlayerMemoryPage partyId={partyId} entry={entry} refresh={refresh} />
+      ? <PlayerMemoryPage key={card.run} run={card.run} partyId={partyId} entry={entry} refresh={refresh} />
       : <PlayerCardPage card={card} />)}
   </main>;
 }

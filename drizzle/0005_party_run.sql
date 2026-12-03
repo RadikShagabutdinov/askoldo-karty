@@ -1,0 +1,1 @@
+ALTER TABLE "party" ADD COLUMN "run" integer DEFAULT 1 NOT NULL;

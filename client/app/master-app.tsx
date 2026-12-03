@@ -33,7 +33,7 @@ function Cabinet({ hash }: { hash: string }) {
 
   return <MasterData<Draft> key={hash} url={masterParties + '/' + encodeURIComponent(route.partyId)}
     poll={draft => Boolean(draft.startedAt)}>
-    {(draft, refresh) => <MasterParty draft={draft} segments={route.segments} refresh={refresh} />}
+    {(draft, refresh) => <MasterParty key={draft.run} draft={draft} segments={route.segments} refresh={refresh} />}
   </MasterData>;
 }
 

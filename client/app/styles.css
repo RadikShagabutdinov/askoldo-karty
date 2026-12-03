@@ -92,3 +92,16 @@ section > h2 + button { margin-block: .7rem; }
 .file-remove { display: flex; align-items: center; min-height: 44px; gap: .6rem; }
 .file-remove input { min-height: 0; width: 1.1rem; height: 1.1rem; accent-color: var(--action); }
 input[type="file"] { min-width: 0; }
+
+.reset-dialog {
+  width: min(calc(100% - 2rem), 27rem);
+  max-height: calc(100% - 2rem);
+  padding: clamp(1.25rem, 5vw, 2rem);
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 18px 48px #03152280;
+}
+.reset-dialog::backdrop { background: #031522b3; }
+.reset-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }

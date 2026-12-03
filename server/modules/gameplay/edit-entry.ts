@@ -2,12 +2,14 @@ import { and, eq } from 'drizzle-orm';
 import { characters, db, memories, sceneMembers } from '../../shared/db';
 import { ApiError } from '../../shared/http';
 import { belongsToCharacter, conflict, lockParty, missing } from '../party-preparation';
+import { requireRun } from './party-run';
 
-type EntryUpdate = { kind: 'memory' | 'scene'; version: number; hint: string; body: string };
+type EntryUpdate = { run: number; kind: 'memory' | 'scene'; version: number; hint: string; body: string };
 
-export function editEntry(partyId: string, characterId: string, entryId: string, { kind, version, ...values }: EntryUpdate) {
+export function editEntry(partyId: string, characterId: string, entryId: string, { kind, version, run, ...values }: EntryUpdate) {
   return db.transaction(async tx => {
     const party = await lockParty(tx, partyId);
+    requireRun(party.run, run);
     if (!party.startedAt) throw new ApiError(409, 'Партия ещё не началась.');
     const [person] = await tx.select({ id: characters.id }).from(characters)
       .where(belongsToCharacter(partyId, characterId));

@@ -51,7 +51,7 @@ export async function loginPlayer(partyId: string, rawNumber: string, code: stri
 
 export function playerCharacterQuery(tx: Transaction, token: string, partyId: string) {
   return tx.select({ id: characters.id, number: characters.number, trait1: characters.trait1,
-    trait2: characters.trait2, startedAt: parties.startedAt }).from(playerSessions)
+    trait2: characters.trait2, startedAt: parties.startedAt, run: parties.run }).from(playerSessions)
     .innerJoin(characters, eq(characters.id, playerSessions.characterId))
     .innerJoin(parties, eq(parties.id, characters.partyId))
     .where(and(eq(playerSessions.tokenHash, tokenHash(token)), eq(parties.id, partyId),

@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: askoldo
+      POSTGRES_USER: askoldo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Укажите пароль стенда}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'askoldo', '-d', 'askoldo']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: ..
+    command: ['node', '--import', 'tsx', 'server/index.ts']
+    restart: unless-stopped
+    stop_grace_period: 4m
+    environment:
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://askoldo:${POSTGRES_PASSWORD}@postgres:5432/askoldo
+      PLAYER_CODE_KEY: ${PLAYER_CODE_KEY:?Укажите постоянный ключ стенда}
+      MEDIA_DIR: /app/media
+    volumes:
+      - private-media:/app/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${HTTPS_PORT:-3443}:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  postgres-data:
+  private-media:
+  caddy-data:
+  caddy-config:

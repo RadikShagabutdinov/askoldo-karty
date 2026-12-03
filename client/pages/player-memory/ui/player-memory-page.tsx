@@ -2,8 +2,8 @@ import { Availability, MemoryImage, entryTitle, type PlayerEntry } from '../../.
 import { PinForm } from '../../../features/open-item';
 import { Back } from '../../../shared/ui';
 
-export function PlayerMemoryPage({ partyId, entry, refresh }: {
-  partyId: string; entry: PlayerEntry; refresh: () => Promise<void>;
+export function PlayerMemoryPage({ run, partyId, entry, refresh }: {
+  run: number; partyId: string; entry: PlayerEntry; refresh: () => Promise<void>;
 }) {
   return <article>
     <Back path="map" className="card-back">К карте</Back>
@@ -12,7 +12,7 @@ export function PlayerMemoryPage({ partyId, entry, refresh }: {
     {entry.hint && <p className="memory-copy">{entry.hint}</p>}
     {entry.body !== undefined ? <><div className="memory-body memory-copy">{entry.body || 'Текст пока не добавлен.'}</div>
       {entry.image && <MemoryImage src={'/api/player/parties/' + partyId + '/images/' + entry.image} />}</>
-      : entry.kind === 'item' ? <PinForm key={entry.id} partyId={partyId} entryId={entry.id} refresh={refresh} />
+      : entry.kind === 'item' ? <PinForm run={run} key={entry.id} partyId={partyId} entryId={entry.id} refresh={refresh} />
       : <p>{entry.kind === 'music' ? 'Мастер откроет воспоминание, когда зазвучит песня.' : 'Мастер откроет воспоминание после отыгрыша сцены.'}</p>}
   </article>;
 }

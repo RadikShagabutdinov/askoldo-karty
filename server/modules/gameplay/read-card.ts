@@ -25,7 +25,7 @@ export function readCard(partyId: string, token: string) {
       .where(and(eq(sceneMembers.characterId, person.id), eq(sceneMembers.partyId, partyId)))
       .orderBy(asc(scenes.name), asc(scenes.id));
     return {
-      status: 'started', number: person.number, trait1: person.trait1, trait2: person.trait2,
+      status: 'started', run: person.run, number: person.number, trait1: person.trait1, trait2: person.trait2,
       entries: [
         ...entries,
         ...assigned.map(entry => ({ ...entry, kind: 'scene' as const, itemNumber: null }))

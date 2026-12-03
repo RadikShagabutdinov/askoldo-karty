@@ -4,11 +4,11 @@ import { PlayerCode } from '../../../features/reveal-player-code';
 import { partyPath } from '../../../shared/navigation';
 import { Back, Row } from '../../../shared/ui';
 
-export function RunningCharacter({ partyId, person, entries, entry }: {
-  partyId: string; person: Character; entries: EditableEntry[]; entry?: EditableEntry;
+export function RunningCharacter({ run, partyId, person, entries, entry }: {
+  run: number; partyId: string; person: Character; entries: EditableEntry[]; entry?: EditableEntry;
 }) {
   if (entry) {
-    return <MemoryEditor key={entry.source + '/' + entry.id} entry={entry} partyId={partyId} characterId={person.id} />;
+    return <MemoryEditor run={run} key={entry.source + '/' + entry.id} entry={entry} partyId={partyId} characterId={person.id} />;
   }
   const base = partyPath(partyId);
   const path = base + '/characters/' + person.id;

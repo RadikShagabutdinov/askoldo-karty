@@ -4,7 +4,7 @@ import { Button } from '../../../shared/ui';
 
 type Incomplete = { number: string; fields: string[] };
 
-export function StartParty({ partyId, refresh }: { partyId: string; refresh: () => Promise<void> }) {
+export function StartParty({ run, partyId, refresh }: { run: number; partyId: string; refresh: () => Promise<void> }) {
   const [startPending, setStartPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -16,7 +16,7 @@ export function StartParty({ partyId, refresh }: { partyId: string; refresh: () 
     setIncomplete([]);
     setStartPending(true);
     try {
-      await masterRequest(masterParties + '/' + partyId + '/start', {});
+      await masterRequest(masterParties + '/' + partyId + '/start', { run });
       await refresh();
     } catch (reason) {
       const failure = reason as Error & { incomplete?: Incomplete[]; status?: number };

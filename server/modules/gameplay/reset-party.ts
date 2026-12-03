@@ -1,0 +1,22 @@
+import { eq, inArray } from 'drizzle-orm';
+import { characters, db, memories, parties, scenes } from '../../shared/db';
+import { ApiError } from '../../shared/http';
+import { lockParty } from '../party-preparation';
+import { requireRun } from './party-run';
+
+export function resetParty(partyId: string, run: number) {
+  return db.transaction(async tx => {
+    const party = await lockParty(tx, partyId);
+    // A retry acknowledges the previous reset, even if the new run has started.
+    if (party.run === run + 1) return { run: party.run };
+    requireRun(party.run, run);
+    if (!party.startedAt) throw new ApiError(409, 'Партия уже ожидает старта.');
+
+    const people = tx.select({ id: characters.id }).from(characters).where(eq(characters.partyId, partyId));
+    await tx.update(memories).set({ openedAt: null, pinAttempts: 0, pinWindowStart: null })
+      .where(inArray(memories.characterId, people));
+    await tx.update(scenes).set({ openedAt: null }).where(eq(scenes.partyId, partyId));
+    await tx.update(parties).set({ startedAt: null, run: run + 1 }).where(eq(parties.id, partyId));
+    return { run: run + 1 };
+  });
+}

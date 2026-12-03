@@ -1,15 +1,17 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { verifyCode } from '../../shared/codes';
 import { db, memories, parties } from '../../shared/db';
+import { requireRun } from './party-run';
 import { playerCharacterQuery } from '../auth';
 
 const pinWindowMs = 60_000;
 const pinAttemptLimit = 5;
 
-export function openItem(partyId: string, token: string, memoryId: string, pin: string) {
+export function openItem(partyId: string, token: string, memoryId: string, pin: string, run: number) {
   return db.transaction(async tx => {
     const [person] = await playerCharacterQuery(tx, token, partyId).for('share', { of: parties });
     if (!person) return { status: 401, error: 'Войдите в партию.' } as const;
+    requireRun(person.run, run);
     if (!person.startedAt) return { status: 409, error: 'Дождитесь начала партии.' } as const;
 
     const [memory] = await tx.select({

@@ -91,3 +91,57 @@ PostgreSQL доступен на `127.0.0.1:5435`. Данные лежат в т
 ## Подключение к другой базе
 
 Задайте `DATABASE_URL` и `PLAYER_CODE_KEY` в `.env` или передайте их через окружение. Команды запуска, миграции и настройки мастера читают `.env` автоматически. Переменные окружения имеют приоритет. Учётной записи PostgreSQL нужны права создавать таблицы и схему миграций. При подключении существующей базы примените `npm run db:migrate` и используйте прежний ключ `PLAYER_CODE_KEY`.
+
+## Локальная репетиция по HTTPS
+
+Используйте Docker Compose и OpenSSL. Стенд собирает production-клиент, запускает приложение с Caddy по HTTPS на `127.0.0.1` и выделяет отдельные тома PostgreSQL и закрытого каталога медиа. Стандартный локальный запуск из предыдущих разделов можно оставить работающим.
+
+Из корня проекта один раз создайте файл окружения стенда. Пароль из примера состоит из шестнадцатеричных символов и подходит для строки подключения.
+
+```sh
+(
+  set -euC
+  umask 077
+  printf 'POSTGRES_PASSWORD=%s\nPLAYER_CODE_KEY=%s\nHTTPS_PORT=3443\n' \
+    "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" > .env.rehearsal
+)
+docker compose -f deploy/compose.yml --env-file .env.rehearsal -p askoldo-rehearsal build app
+docker compose -f deploy/compose.yml --env-file .env.rehearsal -p askoldo-rehearsal up -d --wait postgres
+docker compose -f deploy/compose.yml --env-file .env.rehearsal -p askoldo-rehearsal run --rm app npm run db:migrate
+docker compose -f deploy/compose.yml --env-file .env.rehearsal -p askoldo-rehearsal run --rm app npm run admin:setup
+docker compose -f deploy/compose.yml --env-file .env.rehearsal -p askoldo-rehearsal up -d --wait
+```
+
+Получите корневой сертификат Caddy и проверьте HTTPS с ним. Для входа через браузер добавьте сертификат этого стенда в доверенные по инструкции Caddy. Затем откройте [кабинет стенда](https://localhost:3443). Для независимых сеансов используйте отдельные профили браузера. [Инструкция Caddy для локального HTTPS](https://caddyserver.com/docs/running#local-https-with-docker).
+
+```sh
+docker compose -f deploy/compose.yml --env-file .env.rehearsal -p askoldo-rehearsal cp \
+  caddy:/data/caddy/pki/authorities/local/root.crt /tmp/askoldo-rehearsal-ca.crt
+curl --fail --cacert /tmp/askoldo-rehearsal-ca.crt https://localhost:3443/
+```
+
+После репетиции откройте «Сброс после репетиции» на экране проведения и подтвердите сброс. Игроки вернутся в ожидание. Мастер может снова начать партию, игроки используют прежнюю ссылку и коды.
+
+## Копирование и восстановление стенда
+
+Когда мастер завершил редактирование, запустите копирование. Скрипт останавливает приложение на время записи дампа PostgreSQL и архива медиа, сохраняет их контрольные суммы и запускает приложение снова. Храните весь каталог копии вместе, а файл окружения с исходным `PLAYER_CODE_KEY` отдельно.
+
+```sh
+mkdir -p rehearsal-backups
+sh deploy/data.sh backup askoldo-rehearsal .env.rehearsal rehearsal-backups/rehearsal-01
+```
+
+Для восстановления возьмите новое имя Compose-проекта и отдельный файл окружения с прежним ключом. В примере меняется только HTTPS-порт. Скрипт сверяет контрольные суммы и проверяет, что база и каталог медиа пусты. При ошибке восстановления используйте новое имя проекта для следующей попытки.
+
+```sh
+(
+  set -euC
+  umask 077
+  sed 's/^HTTPS_PORT=.*/HTTPS_PORT=3444/' .env.rehearsal > .env.rehearsal.restore
+)
+sh deploy/data.sh restore askoldo-restore .env.rehearsal.restore rehearsal-backups/rehearsal-01
+docker compose -f deploy/compose.yml --env-file .env.rehearsal.restore -p askoldo-restore run --rm app npm run db:migrate
+docker compose -f deploy/compose.yml --env-file .env.rehearsal.restore -p askoldo-restore up -d --wait
+```
+
+Для [восстановленного стенда](https://localhost:3444) получите его сертификат той же командой с проектом `askoldo-restore` и сохраните по другому пути. Откройте партию в кабинете, сверьте время старта и состав сцены, войдите по ссылке восстановленного стенда и проверьте открытия, изображения и ZIP с музыкой.

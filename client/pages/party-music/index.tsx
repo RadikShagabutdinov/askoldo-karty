@@ -37,7 +37,7 @@ export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Pr
         {!draft.startedAt ? <a className="action" href={'#' + base + '/music/' + person.id + '/' + slot}>
           {song ? 'Изменить' : 'Добавить песню'}</a>
           : song && (song.openedAt ? <small role="status">Воспоминание открыто</small> :
-            <OpenMemory partyId={draft.id} kind="music" id={song.id} refresh={refresh} />)}
+            <OpenMemory run={draft.run} partyId={draft.id} kind="music" id={song.id} refresh={refresh} />)}
       </div>)}</div>
       {!visible.length && <p>Совпадений нет.</p>}
     </section> : <p>Добавьте персонажа, чтобы подготовить его песни.</p>}

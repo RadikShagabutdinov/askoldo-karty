@@ -36,6 +36,6 @@ export function logoutPlayer(partyId: string) {
   return playerRequest<void>(playerPartyApi(partyId) + '/logout', {});
 }
 
-export function openItem(partyId: string, entryId: string, pin: FormDataEntryValue | null) {
-  return playerRequest<void>(playerPartyApi(partyId) + '/memories/' + entryId + '/open', { pin });
+export function openItem(partyId: string, entryId: string, run: number, pin: FormDataEntryValue | null) {
+  return playerRequest<void>(playerPartyApi(partyId) + '/memories/' + entryId + '/open', { pin, run });
 }

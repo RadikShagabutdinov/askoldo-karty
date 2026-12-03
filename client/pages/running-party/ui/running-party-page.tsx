@@ -1,5 +1,6 @@
 import type { Draft } from '../../../entities/game';
 import { OpenMemory } from '../../../features/open-memory';
+import { ResetParty } from '../../../features/reset-party';
 import { PlayerLink } from '../../../features/share-party';
 import { partyPath } from '../../../shared/navigation';
 import { Back, Row } from '../../../shared/ui';
@@ -21,7 +22,7 @@ export function RunningPartyPage({ draft, refresh }: { draft: Draft; refresh: ()
           <div className="scene-details">{scene.name}<small>Участники {numbers.join(', ')}</small></div>
           {scene.openedAt
             ? <small role="status">Открыта</small>
-            : <OpenMemory partyId={draft.id} kind="scene" id={scene.id} refresh={refresh} />}
+            : <OpenMemory run={draft.run} partyId={draft.id} kind="scene" id={scene.id} refresh={refresh} />}
         </div>;
       })}</div>
       {!draft.scenes.length && <p>В партии нет сцен.</p>}
@@ -31,5 +32,6 @@ export function RunningPartyPage({ draft, refresh }: { draft: Draft; refresh: ()
       <div className="rows">{draft.people.map(person => <Row key={person.id} title={'№ ' + person.number}
         path={base + '/characters/' + person.id} detail={person.trait1 + ' · ' + person.trait2} />)}</div>
     </section>
+    <ResetParty party={draft} refresh={refresh} />
   </>;
 }

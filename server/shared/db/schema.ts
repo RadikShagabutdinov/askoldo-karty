@@ -16,6 +16,7 @@ export const sessions = pgTable('master_session', {
 export const parties = pgTable('party', {
   id: uuid().primaryKey(),
   name: text().notNull(),
+  run: integer().notNull().default(1),
   startedAt: timestamp('started_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
