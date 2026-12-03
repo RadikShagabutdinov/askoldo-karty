@@ -4,6 +4,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { and, eq, gt, lte, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { player } from './player';
 import { drafts } from './drafts';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -73,6 +74,7 @@ app.use('/api/admin/*', async (c, next) => {
 });
 
 app.route('/api/admin/parties', drafts);
+app.route('/api/player/parties', player);
 app.get('/api/admin/cabinet', c => c.json({ title: 'Кабинет мастера' }));
 app.post('/api/admin/logout', async c => {
   await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash(getCookie(c, sessionName)!)));

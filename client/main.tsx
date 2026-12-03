@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Button, Field } from './controls';
+import { Player } from './player';
 import { Cabinet } from './cabinet';
 import './style.css';
 
@@ -109,6 +110,5 @@ function App() {
   </main>;
 }
 
-createRoot(document.getElementById('root')!).render(new URLSearchParams(location.search).has('party')
-  ? <main><h1>Вход в партию</h1><p>Вход игроков будет доступен позже.</p></main>
-  : <App />);
+const partyId = new URLSearchParams(location.search).get('party');
+createRoot(document.getElementById('root')!).render(partyId === null ? <App /> : <Player partyId={partyId} />);

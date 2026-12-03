@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, integer, primaryKey, uuid, unique, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, check, foreignKey, index, integer, primaryKey, uuid, unique, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 export const master = pgTable('master', {
   singleton: boolean().primaryKey().default(true),
@@ -16,6 +16,7 @@ export const sessions = pgTable('master_session', {
 export const parties = pgTable('party', {
   id: uuid().primaryKey(),
   name: text().notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });
 
@@ -61,9 +62,26 @@ export const sceneMembers = pgTable('scene_member', {
   sceneId: uuid('scene_id').notNull(),
   characterId: uuid('character_id').notNull(),
   hint: text().notNull(),
-  body: text().notNull()
+  body: text().notNull(),
+  version: integer().notNull().default(1)
 }, t => [
   primaryKey({ columns: [t.sceneId, t.characterId] }),
   foreignKey({ columns: [t.partyId, t.sceneId], foreignColumns: [scenes.partyId, scenes.id] }),
   foreignKey({ columns: [t.partyId, t.characterId], foreignColumns: [characters.partyId, characters.id] })
+]);
+
+export const playerSessions = pgTable('player_session', {
+  tokenHash: text('token_hash').primaryKey(),
+  characterId: uuid('character_id').notNull().references(() => characters.id),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+}, t => [index('player_session_expiry').on(t.expiresAt)]);
+
+export const playerAttempts = pgTable('player_attempt', {
+  partyId: uuid('party_id').notNull().references(() => parties.id),
+  number: text().notNull(),
+  attempts: integer().notNull(),
+  windowStart: timestamp('window_start', { withTimezone: true }).notNull().defaultNow()
+}, t => [
+  primaryKey({ columns: [t.partyId, t.number] }),
+  index('player_attempt_window').on(t.windowStart)
 ]);

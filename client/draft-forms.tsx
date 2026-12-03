@@ -28,7 +28,7 @@ export function SaveForm({ children, label, save }: {
   </form>;
 }
 
-function Area({ label, ...props }: React.ComponentProps<'textarea'> & { label: string }) {
+export function Area({ label, ...props }: React.ComponentProps<'textarea'> & { label: string }) {
   const id = useId();
   return <div className="field"><label htmlFor={id}>{label}</label>
     <textarea id={id} rows={3} maxLength={32000} {...props} /></div>;
