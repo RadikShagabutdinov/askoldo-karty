@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import { checkMediaContract } from './media-contract';
 import { startTestDatabase } from './database';
 
 test('Действующий HTTP-контракт', { timeout: 60_000 }, async t => {
@@ -209,6 +210,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual(repeated.json, first.json);
     assert.equal((await request(player + '/card', 200, undefined, playerCookie)).json.entries[1].body, first.json.body);
   });
+
+  await t.test('Изображения, музыкальные ячейки и архив мастера', () => checkMediaContract(app, masterCookie));
 
   await t.test('Выход и истёкшие сеансы', async () => {
     const left = await request(player + '/logout', 204, {}, playerCookie);

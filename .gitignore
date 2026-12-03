@@ -4,3 +4,4 @@ dist/
 .env
 /.master-code
 .DS_Store
+/private-media/

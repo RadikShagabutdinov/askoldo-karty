@@ -6,7 +6,7 @@ export const masterSessionEnded = 'master-session-ended';
 export async function masterRequest<T>(url: string, data?: unknown): Promise<T> {
   let response: Response;
   try {
-    response = await requestHttp(url, data, AbortSignal.timeout(10000));
+    response = await requestHttp(url, data, AbortSignal.timeout(data instanceof FormData ? 180000 : 10000));
   } catch {
     throw new Error('Не удалось связаться с сервером. Проверьте соединение и повторите.');
   }

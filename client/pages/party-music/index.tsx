@@ -1,0 +1,45 @@
+import { useState } from 'react';
+import { masterParties, type Draft } from '../../entities/game';
+import { OpenMemory } from '../../features/open-memory';
+import { partyPath } from '../../shared/navigation';
+import { Back, Field } from '../../shared/ui';
+
+export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
+  const [query, setQuery] = useState('');
+  const base = partyPath(draft.id);
+  const api = masterParties + '/' + draft.id;
+  const rows = draft.people.flatMap(person => ([1, 2] as const).map(slot => {
+    const song = draft.memories.find(m => m.characterId === person.id && m.traitSlot === slot);
+    const trait = (slot === 1 ? person.trait1 : person.trait2) || 'Черта ' + slot;
+    return { person, slot, trait, song };
+  }));
+  const missing = rows.filter(row => !row.song?.audioFile);
+  const ready = rows.length - missing.length;
+  const needle = query.trim().toLocaleLowerCase('ru');
+  const visible = rows.filter(({ person, song }) => person.number.includes(needle) || song?.name.toLocaleLowerCase('ru').includes(needle));
+  return <>
+    <Back path={base}>К партии</Back>
+    <h1>Музыка партии</h1>
+    <p className="subtitle">Готово файлов · {ready} из {rows.length}</p>
+    {missing.length > 0 && <details className="share"><summary>Каких файлов не хватает · {missing.length}</summary>
+      <ul>{missing.map(({ person, slot, trait, song }) => <li key={person.id + slot}>№ {person.number} · {trait}{song && ' · ' + song.name}</li>)}</ul>
+    </details>}
+    {ready > 0 && <a className="action" href={api + '/music.zip'} download>Скачать подборку</a>}
+    {rows.length ? <section>
+      <Field label="Найти по названию или номеру персонажа" type="search" value={query} onChange={e => setQuery(e.target.value)} />
+      <div className="rows">{visible.map(({ person, slot, trait, song }) => <div className="list-row scene-row" key={person.id + slot}>
+        <div className="scene-details">
+          <small>№ {person.number} · {trait}</small>
+          {song?.name || 'Ждём песню'}
+          {song && <small>{song.audioFile ? 'Файл готов' : 'Есть ссылка'}</small>}
+          {song?.trackUrl && <a className="action" target="_blank" rel="noreferrer" href={song.trackUrl}>Открыть трек</a>}
+        </div>
+        {!draft.startedAt ? <a className="action" href={'#' + base + '/music/' + person.id + '/' + slot}>
+          {song ? 'Изменить' : 'Добавить песню'}</a>
+          : song && (song.openedAt ? <small role="status">Воспоминание открыто</small> :
+            <OpenMemory partyId={draft.id} kind="music" id={song.id} refresh={refresh} />)}
+      </div>)}</div>
+      {!visible.length && <p>Совпадений нет.</p>}
+    </section> : <p>Добавьте персонажа, чтобы подготовить его песни.</p>}
+  </>;
+}

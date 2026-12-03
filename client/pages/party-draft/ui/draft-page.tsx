@@ -15,6 +15,7 @@ export function DraftPage({ draft, refresh }: { draft: Draft; refresh: () => Pro
     <h1>{draft.name}</h1><p className="subtitle">Черновик партии</p>
     <PlayerLink partyId={draft.id} />
     <StartParty partyId={draft.id} refresh={refresh} />
+    <a className="action" href={'#' + base + '/music'}>Музыка партии</a>
     <section>
       <div className="section-head"><h2>Сцены <small>{draft.scenes.length}</small></h2>
         <a className="action" href={'#' + base + '/scenes/new'}>Создать сцену</a></div>

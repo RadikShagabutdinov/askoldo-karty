@@ -29,6 +29,13 @@
       "when": 1796288255619,
       "tag": "0003_item_memories",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796324293046,
+      "tag": "0004_music_and_images",
+      "breakpoints": true
     }
   ]
 }

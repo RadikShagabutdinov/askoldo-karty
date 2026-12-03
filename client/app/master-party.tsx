@@ -1,4 +1,5 @@
 import { characterEntries, type Draft } from '../entities/game';
+import { PartyMusic } from '../pages/party-music';
 import { DraftCharacter, DraftEditor, DraftPage } from '../pages/party-draft';
 import { RunningCharacter, RunningPartyPage } from '../pages/running-party';
 
@@ -8,6 +9,15 @@ export function MasterParty({ draft, segments, refresh }: {
   const [group, id, section, entryKind, entryId] = segments;
   const person = group === 'characters' ? draft.people.find(character => character.id === id) : undefined;
 
+  if (group === 'music') {
+    const owner = draft.people.find(p => p.id === id);
+    if (!draft.startedAt && owner && (section === '1' || section === '2')) {
+      const slot = section === '1' ? 1 : 2;
+      const memory = draft.memories.find(m => m.characterId === owner.id && m.traitSlot === slot);
+      return <DraftEditor draft={draft} edit={{ kind: 'memory', person: owner, memory, slot }} />;
+    }
+    return <PartyMusic draft={draft} refresh={refresh} />;
+  }
   if (draft.startedAt) {
     if (!person) return <RunningPartyPage draft={draft} refresh={refresh} />;
     const entries = characterEntries(draft, person.id);

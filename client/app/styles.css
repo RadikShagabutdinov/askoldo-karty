@@ -87,3 +87,8 @@ section > h2 + button { margin-block: .7rem; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .memory-tile, .card-back { background: var(--tile); box-shadow: none; }
 }
+
+.memory-image { display: block; max-width: 100%; max-height: 75vh; object-fit: contain; margin: .85rem auto; border-radius: .55rem; }
+.file-remove { display: flex; align-items: center; min-height: 44px; gap: .6rem; }
+.file-remove input { min-height: 0; width: 1.1rem; height: 1.1rem; accent-color: var(--action); }
+input[type="file"] { min-width: 0; }

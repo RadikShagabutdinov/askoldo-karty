@@ -1,5 +1,5 @@
 import type { Draft } from '../../../entities/game';
-import { OpenScene } from '../../../features/open-scene';
+import { OpenMemory } from '../../../features/open-memory';
 import { PlayerLink } from '../../../features/share-party';
 import { partyPath } from '../../../shared/navigation';
 import { Back, Row } from '../../../shared/ui';
@@ -11,6 +11,7 @@ export function RunningPartyPage({ draft, refresh }: { draft: Draft; refresh: ()
     <h1>{draft.name}</h1>
     <p className="subtitle">Партия началась</p>
     <PlayerLink partyId={draft.id} />
+    <a className="action" href={'#' + base + '/music'}>Музыка партии</a>
     <section>
       <h2>Сцены</h2>
       <div className="rows">{draft.scenes.map(scene => {
@@ -20,7 +21,7 @@ export function RunningPartyPage({ draft, refresh }: { draft: Draft; refresh: ()
           <div className="scene-details">{scene.name}<small>Участники {numbers.join(', ')}</small></div>
           {scene.openedAt
             ? <small role="status">Открыта</small>
-            : <OpenScene partyId={draft.id} sceneId={scene.id} refresh={refresh} />}
+            : <OpenMemory partyId={draft.id} kind="scene" id={scene.id} refresh={refresh} />}
         </div>;
       })}</div>
       {!draft.scenes.length && <p>В партии нет сцен.</p>}

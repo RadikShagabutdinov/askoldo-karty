@@ -1,5 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db, memories, sceneMembers, scenes } from '../../shared/db';
+import { memoryAvailable, sceneAvailable } from '../../shared/media/read-image';
 import { playerCharacterQuery } from '../auth';
 
 export function readCard(partyId: string, token: string) {
@@ -8,13 +9,17 @@ export function readCard(partyId: string, token: string) {
     if (!person) return null;
     if (!person.startedAt) return { status: 'waiting' };
     const entries = await tx.select({
-      id: memories.id, kind: memories.kind, name: memories.name, hint: memories.hint, itemNumber: memories.itemNumber,
-      body: sql<string | null>`case when ${memories.kind} = 'free' or ${memories.openedAt} is not null then ${memories.body} end`
+      id: memories.id, kind: memories.kind,
+      name: sql<string>`case when ${memories.kind} = 'music' and ${memories.openedAt} is null
+        then 'Музыка · ' || ${memories.traitSlot} else ${memories.name} end`, hint: memories.hint, itemNumber: memories.itemNumber,
+      image: sql<string | null>`case when ${memoryAvailable} then ${memories.imageFile} end`,
+      body: sql<string | null>`case when ${memoryAvailable} then ${memories.body} end`
     }).from(memories).where(eq(memories.characterId, person.id))
       .orderBy(asc(memories.kind), asc(memories.name), asc(memories.id));
     const assigned = await tx.select({
       id: scenes.id, name: scenes.name, hint: sceneMembers.hint,
-      body: sql<string | null>`case when ${scenes.openedAt} is not null then ${sceneMembers.body} end`
+      image: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.imageFile} end`,
+      body: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.body} end`
     }).from(sceneMembers)
       .innerJoin(scenes, and(eq(scenes.id, sceneMembers.sceneId), eq(scenes.partyId, sceneMembers.partyId)))
       .where(and(eq(sceneMembers.characterId, person.id), eq(sceneMembers.partyId, partyId)))
@@ -24,7 +29,7 @@ export function readCard(partyId: string, token: string) {
       entries: [
         ...entries,
         ...assigned.map(entry => ({ ...entry, kind: 'scene' as const, itemNumber: null }))
-      ].map(({ body, ...entry }) => body === null ? entry : { ...entry, body })
+      ].map(({ body, image, ...entry }) => body === null ? entry : { ...entry, body, ...(image && { image }) })
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

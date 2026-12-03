@@ -20,12 +20,14 @@
     "postgres": "^3.4.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "tsx": "^4.20.0"
+    "tsx": "^4.20.0",
+    "yazl": "^3.3.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/yazl": "^3.3.1",
     "drizzle-kit": "^0.31.0",
     "typescript": "^5.9.0",
     "vite": "^6.4.0"

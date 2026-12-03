@@ -12,18 +12,27 @@ export function createApp() {
   const masterParties = '/api/admin/parties';
   const playerParties = '/api/player/parties';
 
+  const isUpload = (path: string, type?: string) => type?.startsWith('multipart/form-data;') &&
+    /^\/api\/admin\/parties\/[^/]+\/(?:scenes|characters\/[^/]+\/memories)$/.test(path);
+
   app.use('/api/*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     // JSON requests from another origin require a successful CORS preflight.
-    if (c.req.method === 'POST' && c.req.header('Content-Type')?.split(';')[0].trim() !== 'application/json') {
+    const type = c.req.header('Content-Type');
+    const upload = isUpload(c.req.path, type) && c.req.header('X-Askoldo-Upload') === '1';
+    if (c.req.method === 'POST' && !upload && type?.split(';')[0].trim() !== 'application/json') {
       return c.json({ error: 'Требуется JSON.' }, 415);
     }
     await next();
   });
 
   app.use('/api/admin/*', requireMaster);
-  app.use(masterParties + '/*', bodyLimit({ maxSize: 4 * 1024 * 1024,
-    onError: c => c.json({ error: 'Слишком большой объём текста для одного сохранения.' }, 413) }));
+  app.use(masterParties + '/*', (c, next) => {
+    const upload = isUpload(c.req.path, c.req.header('Content-Type'));
+    return bodyLimit({ maxSize: (upload ? 96 : 4) * 1024 * 1024,
+      onError: ctx => ctx.json({ error: upload ? 'Файлы одного сохранения превышают 96 МиБ.' : 'Слишком большой объём текста для одного сохранения.' }, 413)
+    })(c, next);
+  });
   app.use(playerParties + '/:party/*', validatePlayerParty);
 
   app.route('/api', masterAuthRoutes);
@@ -42,6 +51,7 @@ export function createApp() {
     }
     if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);
     const cause = error.cause as { code?: string; constraint_name?: string } | undefined;
+    if (cause?.constraint_name === 'memory_character_trait') return c.json({ error: 'Для этой черты уже сохранена песня.' }, 409);
     if (cause?.constraint_name === 'character_party_number') return c.json({ error: 'Этот номер уже занят в партии.' }, 409);
     if (cause?.code === '23503') return c.json({ error: 'Проверьте принадлежность записей к партии.' }, 400);
     console.error('Ошибка обработки запроса:', error.name);

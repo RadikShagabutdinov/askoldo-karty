@@ -37,10 +37,14 @@ export const characters = pgTable('character', {
 export const memories = pgTable('memory', {
   id: uuid().primaryKey(),
   characterId: uuid('character_id').notNull().references(() => characters.id),
-  kind: text({ enum: ['free', 'item'] }).notNull(),
+  kind: text({ enum: ['free', 'item', 'music'] }).notNull(),
   name: text().notNull(),
   hint: text().notNull(),
   body: text().notNull(),
+  imageFile: text('image_file'),
+  audioFile: text('audio_file'),
+  trackUrl: text('track_url'),
+  traitSlot: integer('trait_slot'),
   itemNumber: text('item_number'),
   pinHash: text('pin_hash'),
   openedAt: timestamp('opened_at', { withTimezone: true }),
@@ -48,7 +52,10 @@ export const memories = pgTable('memory', {
   pinWindowStart: timestamp('pin_window_start', { withTimezone: true }),
   version: integer().notNull().default(1)
 }, t => [
-  check('memory_item_fields', sql`(${t.kind} = 'free' and ${t.itemNumber} is null and ${t.pinHash} is null) or
+  unique('memory_character_trait').on(t.characterId, t.traitSlot),
+  check('memory_music_fields', sql`(${t.kind} = 'music' and ${t.traitSlot} is not null and ${t.traitSlot} in (1, 2)) or
+    (${t.kind} <> 'music' and ${t.traitSlot} is null and ${t.trackUrl} is null and ${t.audioFile} is null)`),
+  check('memory_item_fields', sql`(${t.kind} in ('free', 'music') and ${t.itemNumber} is null and ${t.pinHash} is null) or
     (${t.kind} = 'item' and ${t.itemNumber} is not null and ${t.pinHash} is not null)`)
 ]);
 
@@ -63,6 +70,7 @@ export const scenes = pgTable('scene', {
 export const sceneMembers = pgTable('scene_member', {
   partyId: uuid('party_id').notNull(),
   sceneId: uuid('scene_id').notNull(),
+  imageFile: text('image_file'),
   characterId: uuid('character_id').notNull(),
   hint: text().notNull(),
   body: text().notNull(),

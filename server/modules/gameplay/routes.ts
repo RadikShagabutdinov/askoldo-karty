@@ -1,7 +1,10 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { field, form, invalid, uuid, uuidPattern } from '../../shared/http';
-import { readPlayerToken } from '../auth';
+import { ApiError, field, form, invalid, uuid, uuidPattern } from '../../shared/http';
+import { db } from '../../shared/db';
+import { readImage } from '../../shared/media/read-image';
+import { openMusic } from './open-music';
+import { playerCharacterQuery, readPlayerToken } from '../auth';
 import { missing } from '../party-preparation';
 import { editEntry } from './edit-entry';
 import { openItem } from './open-item';
@@ -10,6 +13,7 @@ import { readCard } from './read-card';
 import { startParty } from './start-party';
 
 export const masterGameplayRoutes = new Hono()
+  .post('/:party/music/:entry/open', async c => c.json(await openMusic(uuid(c.req.param('party')), uuid(c.req.param('entry')))))
   .post('/:party/start', async c => {
     const result = await startParty(uuid(c.req.param('party')));
     return c.json(result, 'error' in result ? 409 : 200);
@@ -34,6 +38,17 @@ export const masterGameplayRoutes = new Hono()
   });
 
 export const playerGameplayRoutes = new Hono()
+  .get('/:party/images/:file', async c => {
+    const party = uuid(c.req.param('party'));
+    const token = readPlayerToken(c);
+    if (!token) throw new ApiError(401, 'Войдите в партию.');
+    return db.transaction(async tx => {
+      const [person] = await playerCharacterQuery(tx, token, party);
+      if (!person) throw new ApiError(401, 'Войдите в партию.');
+      if (!person.startedAt) throw new ApiError(404, 'Изображение недоступно.');
+      return readImage(tx, party, c.req.param('file'), person.id);
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
+  })
   .get('/:party/card', async c => {
     const token = readPlayerToken(c);
     if (!token) return c.json({ error: 'Войдите в партию.' }, 401);

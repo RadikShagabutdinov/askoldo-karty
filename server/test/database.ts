@@ -13,6 +13,7 @@ export function startTestDatabase() {
     throw new Error('Не удалось запустить временную PostgreSQL. Проверьте initdb и pg_ctl.', { cause: error });
   }
 
+  process.env.MEDIA_DIR = directory + '/media';
   process.env.PGHOST = directory;
   process.env.PGPORT = '5432';
   process.env.PGUSERNAME = 'askoldo_test';

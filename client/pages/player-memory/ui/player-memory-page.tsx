@@ -1,4 +1,4 @@
-import { Availability, entryTitle, type PlayerEntry } from '../../../entities/game';
+import { Availability, MemoryImage, entryTitle, type PlayerEntry } from '../../../entities/game';
 import { PinForm } from '../../../features/open-item';
 import { Back } from '../../../shared/ui';
 
@@ -10,8 +10,9 @@ export function PlayerMemoryPage({ partyId, entry, refresh }: {
     <h1>{entryTitle(entry)}</h1>
     <p className="subtitle"><Availability available={entry.body !== undefined} /></p>
     {entry.hint && <p className="memory-copy">{entry.hint}</p>}
-    {entry.body !== undefined ? <div className="memory-body memory-copy">{entry.body || 'Текст пока не добавлен.'}</div>
+    {entry.body !== undefined ? <><div className="memory-body memory-copy">{entry.body || 'Текст пока не добавлен.'}</div>
+      {entry.image && <MemoryImage src={'/api/player/parties/' + partyId + '/images/' + entry.image} />}</>
       : entry.kind === 'item' ? <PinForm key={entry.id} partyId={partyId} entryId={entry.id} refresh={refresh} />
-      : <p>Мастер откроет воспоминание после отыгрыша сцены.</p>}
+      : <p>{entry.kind === 'music' ? 'Мастер откроет воспоминание, когда зазвучит песня.' : 'Мастер откроет воспоминание после отыгрыша сцены.'}</p>}
   </article>;
 }

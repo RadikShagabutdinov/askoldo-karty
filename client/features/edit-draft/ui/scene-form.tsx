@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { masterParties, masterRequest, type Draft, type Scene } from '../../../entities/game';
+import { masterParties, type Draft, type Scene } from '../../../entities/game';
 import { go, partyPath } from '../../../shared/navigation';
 import { Area, Field, Back, SubmitForm } from '../../../shared/ui';
+import { ImageField } from './image-field';
+import { saveMedia } from './save-media';
 
 export function SceneForm({ draft, scene }: { draft: Draft; scene?: Scene }) {
   const [id] = useState(() => scene?.id ?? crypto.randomUUID());
@@ -26,8 +28,8 @@ export function SceneForm({ draft, scene }: { draft: Draft; scene?: Scene }) {
     <h1>{scene ? 'Редактор сцены' : 'Новая сцена'}</h1>
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить сцену" save={async data => {
       if (!selected.size) throw new Error('Выберите хотя бы одного участника.');
-      const members = Array.from(selected, characterId => ({ characterId, ...(fragments[characterId] ?? { hint: '', body: '' }) }));
-      await masterRequest(masterParties + '/' + draft.id + '/scenes', { id, name: data.get('name'), version: scene?.version ?? 0, members });
+      const members = Array.from(selected, characterId => ({ characterId, removeImage: data.has('remove-image-' + characterId), ...(fragments[characterId] ?? { hint: '', body: '' }) }));
+      await saveMedia(masterParties + '/' + draft.id + '/scenes', { id, name: data.get('name'), version: scene?.version ?? 0, members }, data);
       go(base);
     }}>
       <Field label="Название сцены" name="name" defaultValue={scene?.name} required maxLength={256} />
@@ -43,6 +45,7 @@ export function SceneForm({ draft, scene }: { draft: Draft; scene?: Scene }) {
         <legend>Персонаж № {p.number}</legend>
         <Area label={'Подсказка для № ' + p.number} value={fragments[p.id]?.hint ?? ''} onChange={e => edit(p.id, 'hint', e.target.value)} />
         <Area label={'Личный текст для № ' + p.number} value={fragments[p.id]?.body ?? ''} onChange={e => edit(p.id, 'body', e.target.value)} />
+        <ImageField partyId={draft.id} name={'image-' + p.id} saved={original.find(m => m.characterId === p.id)?.imageFile} />
       </fieldset>)}
     </SubmitForm>
   </>;

@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { characters, db, parties, type Transaction } from '../../shared/db';
+import { FileChanges } from '../../shared/media';
 import { ApiError } from '../../shared/http';
 
 export function missing(): never { throw new ApiError(404, 'Запись не найдена в этой партии.'); }
@@ -22,4 +23,22 @@ export function draftWrite<T>(partyId: string, save: (tx: Transaction) => Promis
 
 export function belongsToCharacter(partyId: string, id: string) {
   return and(eq(characters.partyId, partyId), eq(characters.id, id));
+}
+
+export async function draftMediaWrite<T>(partyId: string, save: (tx: Transaction, files: FileChanges) => Promise<T>) {
+  const files = new FileChanges();
+  // If the connection drops during COMMIT, keep both generations until its outcome is known.
+  let awaitingCommit = false;
+  try {
+    const result = await draftWrite(partyId, async tx => {
+      const saved = await save(tx, files);
+      awaitingCommit = true;
+      return saved;
+    });
+    await files.finish(true);
+    return result;
+  } catch (error) {
+    if (!awaitingCommit) await files.finish(false);
+    throw error;
+  }
 }
