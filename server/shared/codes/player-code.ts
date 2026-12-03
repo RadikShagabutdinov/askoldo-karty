@@ -1,10 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { HTTPException } from 'hono/http-exception';
+import { ApiError } from '../http';
 
 function encryptionKey() {
   const value = process.env.PLAYER_CODE_KEY;
   if (!value || !/^[\da-f]{64}$/i.test(value)) {
-    throw new HTTPException(503, { message: 'Для работы с кодами игроков настройте PLAYER_CODE_KEY на сервере.' });
+    throw new ApiError(503, 'Для работы с кодами игроков настройте PLAYER_CODE_KEY на сервере.');
   }
   return Buffer.from(value, 'hex');
 }

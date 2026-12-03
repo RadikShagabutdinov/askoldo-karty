@@ -1,8 +1,7 @@
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
-import { hashCode } from './codes';
-import { connection, db } from './db';
-import { master } from './schema';
+import { hashCode } from './shared/codes';
+import { connection, db, master } from './shared/db';
 
 async function readCode() {
   if (!process.stdin.isTTY) {
