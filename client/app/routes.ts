@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { playerPath } from '../shared/navigation';
 
 export function useBrowserRoute() {
   const [hash, setHash] = useState(location.hash);
-  const partyId = new URLSearchParams(location.search).get('party');
+  const isPlayer = location.pathname === playerPath;
 
   useEffect(() => {
     const update = () => {
@@ -14,15 +15,18 @@ export function useBrowserRoute() {
   }, []);
 
   function clearHash() {
-    const search = partyId === null ? '' : location.search;
-    history.replaceState(null, '', location.pathname + search);
+    history.replaceState(null, '', location.pathname);
     setHash('');
   }
 
-  return { partyId, hash, clearHash };
+  return { isPlayer, hash, clearHash };
 }
 
 export function masterRoute(hash: string) {
-  const [group, partyId, ...segments] = hash.slice(1).split('/').filter(Boolean);
-  return group === 'parties' && partyId ? { partyId, segments } : null;
+  const [group, ...segments] = hash.slice(1).split('/').filter(Boolean);
+  if (group === 'parties' && segments.length) {
+    const [legacyId, ...legacySegments] = segments;
+    return { legacyId, segments: legacySegments };
+  }
+  return { segments: group === 'party' ? segments : [] };
 }

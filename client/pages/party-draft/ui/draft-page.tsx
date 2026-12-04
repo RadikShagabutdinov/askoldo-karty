@@ -3,18 +3,17 @@ import type { Draft } from '../../../entities/game';
 import { PlayerLink } from '../../../features/share-party';
 import { StartParty } from '../../../features/start-party';
 import { partyPath } from '../../../shared/navigation';
-import { ActionLink, Back, Field, Row } from '../../../shared/ui';
+import { ActionLink, Field, Row } from '../../../shared/ui';
 
 export function DraftPage({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
   const [filter, setFilter] = useState('');
   const visible = draft.people.filter(p => p.number.includes(filter.trim()));
-  const base = partyPath(draft.id);
+  const base = partyPath;
 
   return <>
-    <Back path="/">К списку партий</Back>
     <h1>{draft.name}</h1><p className="subtitle">{draft.run > 1 ? 'Ожидание старта' : 'Черновик партии'}</p>
-    <PlayerLink partyId={draft.id} />
-    <StartParty run={draft.run} partyId={draft.id} refresh={refresh} />
+    <PlayerLink />
+    <StartParty run={draft.run} refresh={refresh} />
     <ActionLink href={'#' + base + '/music'}>Музыка партии</ActionLink>
     <section>
       <div className="section-head"><h2>Сцены <small>{draft.scenes.length}</small></h2>

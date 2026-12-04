@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readdirSync } from 'node:fs';
-import type { Hono } from 'hono';
+import type { createApp } from '../app';
 
-export async function checkMediaContract(app: Hono, master: string, checkOtherParty: () => Promise<void>) {
-  const party = randomUUID();
-  const admin = '/api/admin/parties/' + party;
-  const player = '/api/player/parties/' + party;
+export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>, 'request'>, master: string, run: number) {
+  const admin = '/api/admin/party';
+  const player = '/api/player';
   const people = [randomUUID(), randomUUID()];
   const code = 'music-test';
   const scene = randomUUID();
@@ -40,7 +39,6 @@ export async function checkMediaContract(app: Hono, master: string, checkOtherPa
   const memoryPath = (index: number) => admin + '/characters/' + people[index] + '/memories';
   const login = async (index: number) => (await request(player + '/login', 204, '', { number: String(index + 1), code }))
     .headers.get('set-cookie')!.split(';')[0];
-  await request('/api/admin/parties', 200, master, { id: party, name: 'Музыкальная партия' });
   for (const [i, id] of people.entries()) {
     await request(admin + '/characters', 200, master, { id, version: 0, number: String(i + 1), trait1: 'Гнев', trait2: 'Страх', code });
   }
@@ -71,7 +69,9 @@ export async function checkMediaContract(app: Hono, master: string, checkOtherPa
   type Entry = { id: string; imageFile: string; audioFile: string };
   const row = (id: string): Entry => saved.memories.find((m: Entry) => m.id === id);
   const images: string[] = people.map(id => saved.members.find((m: { characterId: string }) => m.characterId === id).imageFile);
-  assert.deepEqual(new Set(images), new Set(before.members.map((m: Entry) => m.imageFile)));
+  assert.deepEqual(new Set(images), new Set(before.members
+    .filter((member: { sceneId: string }) => member.sceneId === scene)
+    .map((member: Entry) => member.imageFile)));
   const cookies = await Promise.all([login(0), login(1)]);
   const getImage = (file: string, status: number, cookie = cookies[0]) => request(player + '/images/' + file, status, cookie);
   const openMusic = admin + '/music/' + first.id + '/open';
@@ -88,8 +88,8 @@ export async function checkMediaContract(app: Hono, master: string, checkOtherPa
   await request(admin + '/music.zip', 401, '');
   const archive = Buffer.from(await (await request(admin + '/music.zip', 200, master)).arrayBuffer());
   for (const name of ['1-1 У окна.wav', '1-2 Море.wav', '2-1 Море.wav', '2-2 Море.wav']) assert.ok(archive.includes(Buffer.from(name)));
-  await request(openMusic, 409, master, { run: 1 });
-  await request(admin + '/start', 200, master, { run: 1 });
+  await request(openMusic, 409, master, { run });
+  await request(admin + '/start', 200, master, { run });
   await request(openMusic, 401, cookies[0], {});
   await request(memoryPath(0), 409, master, { ...first, version: 2 }, { audio });
   const closed = await card(cookies[0]);
@@ -99,45 +99,46 @@ export async function checkMediaContract(app: Hono, master: string, checkOtherPa
   assert.doesNotMatch(JSON.stringify(closed), /music\.yandex|У окна|audioFile|imageFile|trackUrl/);
   await getImage(row(free).imageFile, 200);
   for (const file of [row(item).imageFile, row(first.id).imageFile, ...images]) await getImage(file, 404);
-  await request(player + '/memories/' + first.id + '/open', 404, cookies[0], { run: 1, pin: '2468' });
-  const [a, b] = await Promise.all([request(openMusic, 200, master, { run: 1 }), request(openMusic, 200, master, { run: 1 })]);
+  await request(player + '/memories/' + first.id + '/open', 404, cookies[0], { run, pin: '2468' });
+  const [a, b] = await Promise.all([request(openMusic, 200, master, { run }), request(openMusic, 200, master, { run })]);
   assert.deepEqual(await a.json(), await b.json());
   const opened = await card(await login(0));
   assert.equal(opened.entries.find((m: Entry) => m.id === first.id).image, row(first.id).imageFile);
   assert.equal(opened.entries.find((m: Entry) => m.id === otherSong).body, undefined);
   await getImage(row(first.id).imageFile, 200);
   await getImage(row(first.id).audioFile, 404);
-  await request(player + '/memories/' + item + '/open', 200, cookies[0], { run: 1, pin: '2468' });
+  await request(player + '/memories/' + item + '/open', 200, cookies[0], { run, pin: '2468' });
   await getImage(row(item).imageFile, 200);
-  await request(admin + '/scenes/' + scene + '/open', 200, master, { run: 1 });
+  await request(admin + '/scenes/' + scene + '/open', 200, master, { run });
   for (const [index, cookie] of cookies.entries()) {
     await getImage(images[index], 200, cookie);
     await getImage(images[1 - index], 404, cookie);
   }
   for (const file of files.slice(0, 3)) await getImage(file, 404, cookies[1]);
 
+  const nextRun = run + 1;
   const reset = admin + '/reset';
   const start = admin + '/start';
   const openScene = admin + '/scenes/' + scene + '/open';
   const openItem = player + '/memories/' + item + '/open';
   const editItem = admin + '/characters/' + people[0] + '/entries/memory/' + item;
-  const edit = { run: 1, version: 1, hint: 'Новая подсказка', body: 'Исправленный текст' };
+  const edit = { run, version: 1, hint: 'Новая подсказка', body: 'Исправленный текст' };
   await request(editItem, 200, master, edit);
   for (let attempt = 0; attempt < 5; attempt++) {
-    await request(openItem, 422, cookies[0], { run: 1, pin: '1234' });
+    await request(openItem, 422, cookies[0], { run, pin: '1234' });
   }
-  await request(openItem, 429, cookies[0], { run: 1, pin: '2468' });
-  await request(reset, 401, cookies[0], { run: 1 });
+  await request(openItem, 429, cookies[0], { run, pin: '2468' });
+  await request(reset, 401, cookies[0], { run });
   await request(reset, 400, master, {});
   const beforeReset = await draft();
   const [firstReset, repeatedReset] = await Promise.all([
-    request(reset, 200, master, { run: 1 }), request(reset, 200, master, { run: 1 })
+    request(reset, 200, master, { run }), request(reset, 200, master, { run })
   ]);
-  assert.deepEqual(await firstReset.json(), { run: 2 });
-  assert.deepEqual(await repeatedReset.json(), { run: 2 });
+  assert.deepEqual(await firstReset.json(), { run: nextRun });
+  assert.deepEqual(await repeatedReset.json(), { run: nextRun });
   const waiting = await draft();
   assert.deepEqual(waiting, {
-    ...beforeReset, startedAt: null, run: 2,
+    ...beforeReset, startedAt: null, run: nextRun,
     memories: beforeReset.memories.map((m: Entry) => ({ ...m, openedAt: null })),
     scenes: beforeReset.scenes.map((s: { id: string }) => ({ ...s, openedAt: null }))
   });
@@ -146,24 +147,23 @@ export async function checkMediaContract(app: Hono, master: string, checkOtherPa
   await request(player + '/images/' + row(free).imageFile, 404, cookies[0]);
   await request(player + '/images/' + images[0], 404, cookies[0]);
   await request(admin + '/music.zip', 200, master);
-  await checkOtherParty();
 
-  await request(start, 409, master, { run: 1 });
-  const newStart = await (await request(start, 200, master, { run: 2 })).json();
+  await request(start, 409, master, { run });
+  const newStart = await (await request(start, 200, master, { run: nextRun })).json();
   assert.notEqual(newStart.startedAt, beforeReset.startedAt);
-  await request(openScene, 409, master, { run: 1 });
-  await request(openMusic, 409, master, { run: 1 });
+  await request(openScene, 409, master, { run });
+  await request(openMusic, 409, master, { run });
   await request(openItem, 400, cookies[0], { pin: '2468' });
-  await request(openItem, 409, cookies[0], { run: 1, pin: '2468' });
+  await request(openItem, 409, cookies[0], { run, pin: '2468' });
   await request(editItem, 409, master, { ...edit, version: 2, body: 'Запоздавшая правка' });
   const newCard = await card(cookies[0]);
-  assert.equal(newCard.run, 2);
+  assert.equal(newCard.run, nextRun);
   assert.deepEqual(newCard.entries.filter((entry: { body?: string }) => entry.body !== undefined)
     .map((entry: Entry) => entry.id), [free]);
   await request(player + '/images/' + row(first.id).imageFile, 404, cookies[0]);
-  const itemOpened = await (await request(openItem, 200, cookies[0], { run: 2, pin: '2468' })).json();
+  const itemOpened = await (await request(openItem, 200, cookies[0], { run: nextRun, pin: '2468' })).json();
   assert.equal(itemOpened.body, edit.body);
-  await request(reset, 200, master, { run: 1 });
-  assert.deepEqual(await (await request(start, 200, master, { run: 2 })).json(), newStart);
+  await request(reset, 200, master, { run });
+  assert.deepEqual(await (await request(start, 200, master, { run: nextRun })).json(), newStart);
   assert.equal((await draft()).memories.find((entry: Entry) => entry.id === item).openedAt, itemOpened.openedAt);
 }

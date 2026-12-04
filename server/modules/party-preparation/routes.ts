@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { db } from '../../shared/db';
 import { digits, field, form, invalid, object, uuid } from '../../shared/http';
+import type { PartyContext } from '../../shared/http/party-context';
 import { readImage } from '../../shared/media/read-image';
 import { mediaForm } from './media-form';
 import { musicArchive } from './music-archive';
-import { createParty, listParties, readParty } from './parties';
+import { readParty } from './parties';
 import { readPlayerCode, saveCharacter } from './save-character';
 import { saveMemory } from './save-memory';
 import { saveScene } from './save-scene';
@@ -16,17 +17,12 @@ function record(body: Record<string, unknown>) {
   return { id, version };
 }
 
-export const partyPreparationRoutes = new Hono()
-  .get('/:party/music.zip', c => musicArchive(uuid(c.req.param('party'))))
-  .get('/:party/images/:file', c => db.transaction(tx => readImage(tx, uuid(c.req.param('party')), c.req.param('file'))))
-  .get('/', async c => c.json(await listParties()))
-  .post('/', async c => {
-    const body = await form(c);
-    return c.json(await createParty(uuid(body.id), field(body.name, 'Название партии', true, 256).trim()));
-  })
-  .get('/:party', async c => c.json(await readParty(uuid(c.req.param('party')))))
-  .post('/:party/characters', async c => {
-    const partyId = uuid(c.req.param('party'));
+export const partyPreparationRoutes = new Hono<PartyContext>()
+  .get('/music.zip', c => musicArchive(c.get('partyId')))
+  .get('/images/:file', c => db.transaction(tx => readImage(tx, c.get('partyId'), c.req.param('file'))))
+  .get('/', async c => c.json(await readParty(c.get('partyId'))))
+  .post('/characters', async c => {
+    const partyId = c.get('partyId');
     const body = await form(c);
     const { id, version } = record(body);
     const number = digits(body.number, 'Номер персонажа').replace(/^0+(?=\d)/, '');
@@ -35,12 +31,12 @@ export const partyPreparationRoutes = new Hono()
     const code = field(body.code, 'Секретный код', false, 256);
     return c.json(await saveCharacter(partyId, { id, version, number, trait1, trait2, code }));
   })
-  .get('/:party/characters/:id/code', async c => {
+  .get('/characters/:id/code', async c => {
     const id = uuid(c.req.param('id'));
-    return c.json(await readPlayerCode(uuid(c.req.param('party')), id));
+    return c.json(await readPlayerCode(c.get('partyId'), id));
   })
-  .post('/:party/characters/:character/memories', async c => {
-    const partyId = uuid(c.req.param('party'));
+  .post('/characters/:character/memories', async c => {
+    const partyId = c.get('partyId');
     const characterId = uuid(c.req.param('character'));
     const { body, files } = await mediaForm(c);
     const { id, version } = record(body);
@@ -60,8 +56,8 @@ export const partyPreparationRoutes = new Hono()
     return c.json(await saveMemory(partyId, characterId, { id, version, kind, name, hint, body: text, itemNumber, pin, traitSlot, trackUrl,
       image: files.get('image'), audio: files.get('audio'), removeImage: body.removeImage === true }));
   })
-  .post('/:party/scenes', async c => {
-    const partyId = uuid(c.req.param('party'));
+  .post('/scenes', async c => {
+    const partyId = c.get('partyId');
     const { body, files } = await mediaForm(c);
     const { id, version } = record(body);
     const name = field(body.name, 'Название сцены', true, 256).trim();

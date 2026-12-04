@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, integer, primaryKey, uuid, unique, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, check, foreignKey, index, integer, primaryKey, uuid, unique, uniqueIndex, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 export const master = pgTable('master', {
   singleton: boolean().primaryKey().default(true),
@@ -19,7 +19,7 @@ export const parties = pgTable('party', {
   run: integer().notNull().default(1),
   startedAt: timestamp('started_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
-});
+}, () => [uniqueIndex('single_party').on(sql`(true)`)]);
 
 export const characters = pgTable('character', {
   id: uuid().primaryKey(),

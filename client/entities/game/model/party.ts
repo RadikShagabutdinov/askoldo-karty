@@ -1,7 +1,7 @@
 import type { Character } from './character';
 import type { EditableEntry, Memory, PlayerEntry } from './memory';
 
-export type Party = { id: string; name: string; startedAt: string | null };
+export type Party = { name: string; startedAt: string | null };
 export type Scene = { id: string; name: string; version: number; openedAt: string | null };
 export type Member = { characterId: string; sceneId: string; imageFile: string | null; hint: string; body: string; version: number };
 export type Draft = Party & { run: number; people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };

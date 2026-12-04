@@ -4,7 +4,7 @@ import { partyPath } from '../../../shared/navigation';
 import { ActionLink, Back, Row } from '../../../shared/ui';
 
 export function DraftCharacter({ draft, person }: { draft: Draft; person: Character }) {
-  const base = partyPath(draft.id);
+  const base = partyPath;
   const path = base + '/characters/' + person.id;
   const assigned = draft.members.filter(m => m.characterId === person.id);
   return <>
@@ -12,7 +12,7 @@ export function DraftCharacter({ draft, person }: { draft: Draft; person: Charac
     <h1>Персонаж № {person.number}</h1>
     <p className="subtitle">{[person.trait1, person.trait2].filter(Boolean).join(' · ') || 'Черты пока не указаны'}</p>
     <ActionLink href={'#' + path + '/edit'}>Изменить карточку</ActionLink>
-    <PlayerCode partyId={draft.id} person={person} />
+    <PlayerCode person={person} />
     <section><div className="section-head"><h2>Воспоминания</h2>
       <ActionLink href={'#' + path + '/memories/new'}>Добавить воспоминание</ActionLink></div>
       <div className="rows">{draft.memories.filter(m => m.characterId === person.id).map(m => <Row key={m.id} path={path + '/memories/' + m.id}

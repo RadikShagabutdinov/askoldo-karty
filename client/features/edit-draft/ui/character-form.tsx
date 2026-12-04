@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { masterParties, masterRequest, type Draft, type Character } from '../../../entities/game';
+import { masterPartyApi, masterRequest, type Character } from '../../../entities/game';
 import { go, partyPath } from '../../../shared/navigation';
 import { Field, Back, SubmitForm } from '../../../shared/ui';
 
-export function CharacterForm({ draft, person }: { draft: Draft; person?: Character }) {
+export function CharacterForm({ person }: { person?: Character }) {
   const [id] = useState(() => person?.id ?? crypto.randomUUID());
-  const base = partyPath(draft.id);
+  const base = partyPath;
   return <>
     <Back path={person ? base + '/characters/' + id : base}>{person ? 'К персонажу' : 'К партии'}</Back>
     <h1>{person ? 'Карточка персонажа' : 'Новый персонаж'}</h1>
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить персонажа" save={async data => {
-      await masterRequest(masterParties + '/' + draft.id + '/characters', { ...Object.fromEntries(data), id, version: person?.version ?? 0 });
+      await masterRequest(masterPartyApi + '/characters', { ...Object.fromEntries(data), id, version: person?.version ?? 0 });
       go(base + '/characters/' + id);
     }}>
       <Field label="Номер персонажа" name="number" defaultValue={person?.number} required pattern="[0-9]+" inputMode="numeric" maxLength={32} />

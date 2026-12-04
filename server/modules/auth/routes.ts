@@ -1,7 +1,7 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { uuidPattern } from '../../shared/http';
+import type { PartyContext } from '../../shared/http/party-context';
 import { hasMasterSession, loginMaster, logoutMaster } from './master-session';
 import { loginPlayer, logoutPlayer } from './player-session';
 import { isSessionToken, masterSessionName, playerSessionName, sessionOptions, sessionSeconds } from './session';
@@ -15,11 +15,6 @@ export function readPlayerToken(c: Context) {
   const token = getCookie(c, playerSessionName);
   return isSessionToken(token) ? token : undefined;
 }
-
-export const validatePlayerParty: MiddlewareHandler = async (c, next) => {
-  if (!uuidPattern.test(c.req.param('party') ?? '')) return c.json({ error: 'Проверьте ссылку на партию.' }, 404);
-  await next();
-};
 
 export const masterAuthRoutes = new Hono()
   .post('/login', bodyLimit({ maxSize: 4096 }), async c => {
@@ -37,19 +32,19 @@ export const masterAuthRoutes = new Hono()
     return c.body(null, 204);
   });
 
-export const playerAuthRoutes = new Hono()
-  .post('/:party/login', bodyLimit({ maxSize: 4096 }), async c => {
+export const playerAuthRoutes = new Hono<PartyContext>()
+  .post('/login', bodyLimit({ maxSize: 4096 }), async c => {
     const body = await c.req.json().catch(() => null);
     if (typeof body?.number !== 'string' || !/^\d{1,32}$/.test(body.number) ||
         typeof body.code !== 'string' || !body.code.length || body.code.length > 256) {
       return c.json({ error: 'Введите номер персонажа и секретный код.' }, 400);
     }
-    const token = await loginPlayer(c.req.param('party').toLowerCase(), body.number, body.code);
+    const token = await loginPlayer(c.get('partyId'), body.number, body.code);
     setCookie(c, playerSessionName, token, { ...sessionOptions, maxAge: sessionSeconds });
     return c.body(null, 204);
   })
-  .post('/:party/logout', async c => {
-    await logoutPlayer(c.req.param('party').toLowerCase(), readPlayerToken(c));
+  .post('/logout', async c => {
+    await logoutPlayer(c.get('partyId'), readPlayerToken(c));
     deleteCookie(c, playerSessionName, sessionOptions);
     return c.body(null, 204);
   });

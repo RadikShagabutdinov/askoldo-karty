@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { masterParties, type Draft } from '../../entities/game';
+import { masterPartyApi, type Draft } from '../../entities/game';
 import { OpenMemory } from '../../features/open-memory';
 import { partyPath } from '../../shared/navigation';
 import { ActionLink, Back, Disclosure, Field, ListItem } from '../../shared/ui';
 
 export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
   const [query, setQuery] = useState('');
-  const base = partyPath(draft.id);
-  const api = masterParties + '/' + draft.id;
+  const base = partyPath;
+  const api = masterPartyApi;
   const rows = draft.people.flatMap(person => ([1, 2] as const).map(slot => {
     const song = draft.memories.find(m => m.characterId === person.id && m.traitSlot === slot);
     const trait = (slot === 1 ? person.trait1 : person.trait2) || 'Черта ' + slot;
@@ -37,7 +37,7 @@ export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Pr
         {!draft.startedAt ? <ActionLink href={'#' + base + '/music/' + person.id + '/' + slot}>
           {song ? 'Изменить' : 'Добавить песню'}</ActionLink>
           : song && (song.openedAt ? <small role="status">Воспоминание открыто</small> :
-            <OpenMemory run={draft.run} partyId={draft.id} kind="music" id={song.id} refresh={refresh} />)}
+            <OpenMemory run={draft.run} kind="music" id={song.id} refresh={refresh} />)}
       </ListItem>)}</div>
       {!visible.length && <p>Совпадений нет.</p>}
     </section> : <p>Добавьте персонажа, чтобы подготовить его песни.</p>}

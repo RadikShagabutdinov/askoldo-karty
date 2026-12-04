@@ -3,15 +3,14 @@ import { OpenMemory } from '../../../features/open-memory';
 import { ResetParty } from '../../../features/reset-party';
 import { PlayerLink } from '../../../features/share-party';
 import { partyPath } from '../../../shared/navigation';
-import { ActionLink, Back, ListItem, Row } from '../../../shared/ui';
+import { ActionLink, ListItem, Row } from '../../../shared/ui';
 
 export function RunningPartyPage({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
-  const base = partyPath(draft.id);
+  const base = partyPath;
   return <>
-    <Back path="/">К списку партий</Back>
     <h1>{draft.name}</h1>
     <p className="subtitle">Партия началась</p>
-    <PlayerLink partyId={draft.id} />
+    <PlayerLink />
     <ActionLink href={'#' + base + '/music'}>Музыка партии</ActionLink>
     <section>
       <h2>Сцены</h2>
@@ -22,7 +21,7 @@ export function RunningPartyPage({ draft, refresh }: { draft: Draft; refresh: ()
           <div className="scene-details">{scene.name}<small>Участники {numbers.join(', ')}</small></div>
           {scene.openedAt
             ? <small role="status">Открыта</small>
-            : <OpenMemory run={draft.run} partyId={draft.id} kind="scene" id={scene.id} refresh={refresh} />}
+            : <OpenMemory run={draft.run} kind="scene" id={scene.id} refresh={refresh} />}
         </ListItem>;
       })}</div>
       {!draft.scenes.length && <p>В партии нет сцен.</p>}

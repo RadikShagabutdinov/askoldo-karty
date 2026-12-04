@@ -1,9 +1,7 @@
 import { requestHttp } from '../../../shared/api';
 import type { Card } from '../model/party';
 
-function playerPartyApi(partyId: string) {
-  return '/api/player/parties/' + encodeURIComponent(partyId);
-}
+export const playerApi = '/api/player';
 
 export class PlayerConnectionError extends Error {}
 
@@ -24,18 +22,18 @@ async function playerRequest<T>(path: string, body?: Record<string, unknown>): P
   return data;
 }
 
-export function loadPlayerCard(partyId: string) {
-  return playerRequest<Card | null>(playerPartyApi(partyId) + '/card');
+export function loadPlayerCard() {
+  return playerRequest<Card | null>(playerApi + '/card');
 }
 
-export function loginPlayer(partyId: string, credentials: Record<string, unknown>) {
-  return playerRequest<void>(playerPartyApi(partyId) + '/login', credentials);
+export function loginPlayer(credentials: Record<string, unknown>) {
+  return playerRequest<void>(playerApi + '/login', credentials);
 }
 
-export function logoutPlayer(partyId: string) {
-  return playerRequest<void>(playerPartyApi(partyId) + '/logout', {});
+export function logoutPlayer() {
+  return playerRequest<void>(playerApi + '/logout', {});
 }
 
-export function openItem(partyId: string, entryId: string, run: number, pin: FormDataEntryValue | null) {
-  return playerRequest<void>(playerPartyApi(partyId) + '/memories/' + entryId + '/open', { pin, run });
+export function openItem(entryId: string, run: number, pin: FormDataEntryValue | null) {
+  return playerRequest<void>(playerApi + '/memories/' + entryId + '/open', { pin, run });
 }

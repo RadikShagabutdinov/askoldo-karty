@@ -8,9 +8,6 @@ const dummyCodeHash = 'scrypt-v1$' + '0'.repeat(32) + '$' + '0'.repeat(128);
 
 export async function loginPlayer(partyId: string, rawNumber: string, code: string) {
   const number = rawNumber.replace(/^0+(?=\d)/, '');
-  const [party] = await db.select({ id: parties.id }).from(parties).where(eq(parties.id, partyId));
-  if (!party) throw new ApiError(404, 'Проверьте ссылку на партию.');
-
   const newWindow = sql`${playerAttempts.windowStart} <= now() - interval '1 minute'`;
   const [attempt] = await db.transaction(async tx => {
     await tx.delete(playerAttempts).where(lte(playerAttempts.windowStart, sql`now() - interval '5 minutes'`));

@@ -5,12 +5,9 @@ import { useBrowserRoute } from './routes';
 
 export function App() {
   const route = useBrowserRoute();
-  const isMaster = route.partyId === null;
   useEffect(() => {
-    document.title = isMaster ? 'Кабинет мастера' : 'Карта персонажа';
-  }, [isMaster]);
-  if (route.partyId === null) {
-    return <MasterApp hash={route.hash} clearHash={route.clearHash} />;
-  }
-  return <PlayerApp key={route.partyId} partyId={route.partyId} hash={route.hash} clearHash={route.clearHash} />;
+    document.title = route.isPlayer ? 'Карта персонажа' : 'Кабинет мастера';
+  }, [route.isPlayer]);
+  return route.isPlayer ? <PlayerApp hash={route.hash} clearHash={route.clearHash} />
+    : <MasterApp hash={route.hash} clearHash={route.clearHash} />;
 }

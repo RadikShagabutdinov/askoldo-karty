@@ -11,9 +11,9 @@ type DraftEdit =
 
 export function DraftEditor({ draft, edit }: { draft: Draft; edit: DraftEdit }) {
   switch (edit.kind) {
-    case 'character': return <CharacterForm draft={draft} person={edit.person} />;
-    case 'memory': return <MemoryForm draft={draft} person={edit.person} memory={edit.memory} slot={edit.slot} />;
+    case 'character': return <CharacterForm person={edit.person} />;
+    case 'memory': return <MemoryForm person={edit.person} memory={edit.memory} slot={edit.slot} />;
     case 'scene': return <SceneForm draft={draft} scene={edit.scene} />;
-    case 'missing': return <><Back path={partyPath(draft.id)}>К партии</Back><h1>Запись не найдена</h1></>;
+    case 'missing': return <><Back path={partyPath}>К партии</Back><h1>Запись не найдена</h1></>;
   }
 }

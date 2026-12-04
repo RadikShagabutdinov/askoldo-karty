@@ -19,22 +19,21 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   const app = createApp();
 
   const cabinet = '/api/admin/cabinet';
-  const parties = '/api/admin/parties';
-  const party = randomUUID();
+  const draft = '/api/admin/party';
+  const legacyMaster = '/api/admin/parties/';
+  const [initialParty] = await connection<{ id: string; name: string; started_at: Date | null }[]>`select * from party`;
+  const party = initialParty.id;
   const other = randomUUID();
   const person = randomUUID();
   const secondMember = randomUUID();
   const unassigned = randomUUID();
-  const otherPerson = randomUUID();
   const free = randomUUID();
   const item = randomUUID();
   const scene = randomUUID();
-  const draft = parties + '/' + party;
-  const player = '/api/player/parties/' + party;
-  const otherPlayer = '/api/player/parties/' + other;
+  const player = '/api/player';
   const open = player + '/memories/' + item + '/open';
-  const sceneOpenPath = (partyId: string, sceneId = scene) => parties + '/' + partyId + '/scenes/' + sceneId + '/open';
-  const openScene = sceneOpenPath(party);
+  const sceneOpenPath = (sceneId: string) => draft + '/scenes/' + sceneId + '/open';
+  const openScene = sceneOpenPath(scene);
   const closedSceneEntry = { id: scene, kind: 'scene', name: 'У окна', hint: 'Вспомните окно', itemNumber: null };
   const secondSceneEntry = { ...closedSceneEntry, hint: 'Вспомните разговор' };
   const masterCode = 'test-master-code';
@@ -70,7 +69,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
 
   await t.test('HTTP, вход мастера и счётчик попыток', async () => {
     await request(cabinet, 401);
-    await request(parties, 401, {});
+    await request(draft, 401, {});
+    await request(legacyMaster + party, 401);
     const badType = await app.request('/api/login', { method: 'POST', body: '{}' });
     assert.equal(badType.status, 415);
     assert.deepEqual(await badType.json(), { error: 'Требуется JSON.' });
@@ -85,12 +85,23 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal((await request('/api/login', 429, { code: masterCode })).response.headers.get('Retry-After'), '60');
   });
 
-  await t.test('Подготовка двух партий, версии и состав', async () => {
-    for (const [id, name] of [[party, 'Основная партия'], [other, 'Другая партия']]) {
-      assert.deepEqual((await request(parties, 200, { id, name }, masterCookie)).json, { id });
-    }
-    assert.equal((await request(parties, 200, undefined, masterCookie)).json.length, 2);
-    const tooLarge = await app.request(parties, {
+  await t.test('Единственная партия, версии и состав', async () => {
+    assert.equal(initialParty.name, 'тест2');
+    assert.equal(initialParty.started_at, null);
+    const { json: initial } = await request(draft, 200, undefined, masterCookie);
+    assert.equal(initial.name, 'тест2');
+    assert.equal(initial.id, undefined);
+    const legacy = await app.request(legacyMaster + party, { headers: { Cookie: masterCookie } });
+    assert.equal(legacy.status, 302);
+    assert.equal(legacy.headers.get('Location'), draft);
+    await request(legacyMaster + other, 404, undefined, masterCookie);
+    await assert.rejects(connection`insert into party (id, name) values (${other}, 'Другая партия')`,
+      { code: '23505', constraint_name: 'single_party' });
+    assert.equal((await app.request(draft, {
+      method: 'POST', headers: { Cookie: masterCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: other, name: 'Другая партия' })
+    })).status, 404);
+    const tooLarge = await app.request(draft, {
       method: 'POST',
       headers: { Cookie: masterCookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'x'.repeat(4 * 1024 * 1024) })
@@ -107,10 +118,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     for (const [id, number] of [[secondMember, '8'], [unassigned, '9']]) {
       await request(draft + '/characters', 200, { ...baseCharacter, id, number, trait2: 'Смелость' }, masterCookie);
     }
-    await request(parties + '/' + other + '/characters', 200,
-      { ...baseCharacter, id: otherPerson, trait2: 'Смелость' }, masterCookie);
     assert.deepEqual((await request(draft + '/characters/' + person + '/code', 200, undefined, masterCookie)).json, { code: playerCode });
-    await request(draft + '/characters/' + otherPerson + '/code', 404, undefined, masterCookie);
+    await request(draft + '/characters/' + other + '/code', 404, undefined, masterCookie);
     const memories = draft + '/characters/' + person + '/memories';
     await request(memories, 200, { id: free, version: 0, kind: 'free', name: 'Мелодия', hint: '', body: 'Свободный текст', pin: '' }, masterCookie);
     await request(memories, 200, { id: item, version: 0, kind: 'item', name: 'Ключ', hint: 'На столе', body: 'Личный предмет', itemNumber: '9', pin }, masterCookie);
@@ -125,18 +134,21 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal(json.members.find((member: { characterId: string }) => member.characterId === person).body, 'Личный фрагмент');
     assert.equal(json.scenes[0].openedAt, null);
     await request(openScene, 409, { run: 1 }, masterCookie);
-    assert.doesNotMatch(JSON.stringify(json), /codeHash|codeBox|pinHash|pinAttempts|pinWindowStart/);
+    assert.doesNotMatch(JSON.stringify(json), /partyId|codeHash|codeBox|pinHash|pinAttempts|pinWindowStart/);
   });
 
   await t.test('Сеансы игроков, состояние ожидания и изоляция', async () => {
-    await request('/api/player/parties/bad/card', 404);
+    const legacy = await app.request('/?party=' + party);
+    assert.equal(legacy.status, 302);
+    assert.equal(legacy.headers.get('Location'), '/play');
+    assert.equal(legacy.headers.get('Cache-Control'), 'no-store');
+    assert.equal((await app.request('/?party=' + other)).status, 404);
+    assert.equal((await app.request('/?party=bad')).status, 404);
     await request(player + '/card', 401, undefined, masterCookie);
     const credentials = { number: '007', code: playerCode };
     playerCookie = session((await request(player + '/login', 204, credentials)).response, '__Host-askoldo_player');
-    otherCookie = session((await request(otherPlayer + '/login', 204, credentials)).response, '__Host-askoldo_player');
+    otherCookie = session((await request(player + '/login', 204, { ...credentials, number: '8' })).response, '__Host-askoldo_player');
     assert.deepEqual((await request(player + '/card', 200, undefined, playerCookie)).json, { status: 'waiting' });
-    await request(otherPlayer + '/card', 401, undefined, playerCookie);
-    await request(player + '/card', 401, undefined, otherCookie);
     await request(cabinet, 401, undefined, playerCookie);
     await request(open, 409, { run: 1, pin }, playerCookie);
     for (let index = 0; index < 4; index++) await request(player + '/login', 401, { ...credentials, code: 'wrong' });
@@ -175,8 +187,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     const unassignedCookie = await playerSession('9');
     await request(openScene, 401, { run: 1 });
     await request(openScene, 401, { run: 1 }, playerCookie);
-    await request(sceneOpenPath(other), 404, { run: 1 }, masterCookie);
-    await request(sceneOpenPath(party, randomUUID()), 404, { run: 1 }, masterCookie);
+    await request(sceneOpenPath(randomUUID()), 404, { run: 1 }, masterCookie);
     assert.deepEqual(await scenesOnCard(playerCookie), [closedSceneEntry]);
     assert.deepEqual(await scenesOnCard(secondCookie), [secondSceneEntry]);
     assert.deepEqual(await scenesOnCard(unassignedCookie), []);
@@ -196,7 +207,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   });
 
   await t.test('Неверные PIN, лимит и повтор открытия', async () => {
-    await request(open, 401, { run: 1, pin }, otherCookie);
+    await request(open, 404, { run: 1, pin }, otherCookie);
     await request(open, 400, { run: 1, pin: 42 }, playerCookie);
     const attempts = await Promise.all(Array.from({ length: 5 }, () => request(open, 422, { run: 1, pin: '1234' }, playerCookie)));
     assert.deepEqual(attempts[0].json, { error: 'Неверный PIN. Проверьте цифры на наклейке.' });
@@ -212,10 +223,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   });
 
   await t.test('Изображения, музыка и сброс репетиции', async () => {
-    const progress = (await request(draft, 200, undefined, masterCookie)).json;
-    await checkMediaContract(app, masterCookie, async () => {
-      assert.deepEqual((await request(draft, 200, undefined, masterCookie)).json, progress);
-    });
+    const { json } = await request(draft + '/reset', 200, { run: 1 }, masterCookie);
+    await checkMediaContract(app, masterCookie, json.run);
   });
 
   await t.test('Выход и истёкшие сеансы', async () => {
@@ -223,7 +232,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.match(left.response.headers.get('Set-Cookie') ?? '', /^__Host-askoldo_player=;/);
     await request(player + '/card', 401, undefined, playerCookie);
     await connection`update player_session set expires_at = now() - interval '1 second'`;
-    await request(otherPlayer + '/card', 401, undefined, otherCookie);
+    await request(player + '/card', 401, undefined, otherCookie);
     const logout = '/api/admin/logout';
     await request(logout, 204, {}, masterCookie);
     await request(cabinet, 401, undefined, masterCookie);

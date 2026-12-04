@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { masterParties, type Draft, type Scene } from '../../../entities/game';
+import { masterPartyApi, type Draft, type Scene } from '../../../entities/game';
 import { go, partyPath } from '../../../shared/navigation';
 import { Area, Back, CheckField, Field, SubmitForm } from '../../../shared/ui';
 import { ImageField } from './image-field';
@@ -13,7 +13,7 @@ export function SceneForm({ draft, scene }: { draft: Draft; scene?: Scene }) {
     () => Object.fromEntries(original.map(m => [m.characterId, { hint: m.hint, body: m.body }])));
   const [filter, setFilter] = useState('');
   const visible = draft.people.filter(p => p.number.includes(filter.trim()));
-  const base = partyPath(draft.id);
+  const base = partyPath;
   function toggle(personId: string) {
     const next = new Set(selected);
     if (next.has(personId)) next.delete(personId);
@@ -29,7 +29,7 @@ export function SceneForm({ draft, scene }: { draft: Draft; scene?: Scene }) {
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить сцену" save={async data => {
       if (!selected.size) throw new Error('Выберите хотя бы одного участника.');
       const members = Array.from(selected, characterId => ({ characterId, removeImage: data.has('remove-image-' + characterId), ...(fragments[characterId] ?? { hint: '', body: '' }) }));
-      await saveMedia(masterParties + '/' + draft.id + '/scenes', { id, name: data.get('name'), version: scene?.version ?? 0, members }, data);
+      await saveMedia(masterPartyApi + '/scenes', { id, name: data.get('name'), version: scene?.version ?? 0, members }, data);
       go(base);
     }}>
       <Field label="Название сцены" name="name" defaultValue={scene?.name} required maxLength={256} />
@@ -44,7 +44,7 @@ export function SceneForm({ draft, scene }: { draft: Draft; scene?: Scene }) {
         <legend>Персонаж № {p.number}</legend>
         <Area label={'Подсказка для № ' + p.number} value={fragments[p.id]?.hint ?? ''} onChange={e => edit(p.id, 'hint', e.target.value)} />
         <Area label={'Личный текст для № ' + p.number} value={fragments[p.id]?.body ?? ''} onChange={e => edit(p.id, 'body', e.target.value)} />
-        <ImageField partyId={draft.id} name={'image-' + p.id} saved={original.find(m => m.characterId === p.id)?.imageFile} />
+        <ImageField name={'image-' + p.id} saved={original.find(m => m.characterId === p.id)?.imageFile} />
       </fieldset>)}
     </SubmitForm>
   </>;

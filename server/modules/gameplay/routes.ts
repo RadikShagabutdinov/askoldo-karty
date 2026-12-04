@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { ApiError, field, form, invalid, uuid, uuidPattern } from '../../shared/http';
+import type { PartyContext } from '../../shared/http/party-context';
 import { db } from '../../shared/db';
 import { readImage } from '../../shared/media/read-image';
 import { playerCharacterQuery, readPlayerToken } from '../auth';
@@ -14,25 +15,25 @@ import { readRun } from './party-run';
 import { resetParty } from './reset-party';
 import { startParty } from './start-party';
 
-export const masterGameplayRoutes = new Hono()
-  .post('/:party/music/:entry/open', async c => {
+export const masterGameplayRoutes = new Hono<PartyContext>()
+  .post('/music/:entry/open', async c => {
     const run = readRun((await form(c)).run);
-    return c.json(await openMusic(uuid(c.req.param('party')), uuid(c.req.param('entry')), run));
+    return c.json(await openMusic(c.get('partyId'), uuid(c.req.param('entry')), run));
   })
-  .post('/:party/start', async c => {
-    const result = await startParty(uuid(c.req.param('party')), readRun((await form(c)).run));
+  .post('/start', async c => {
+    const result = await startParty(c.get('partyId'), readRun((await form(c)).run));
     return c.json(result, 'error' in result ? 409 : 200);
   })
-  .post('/:party/reset', async c => {
+  .post('/reset', async c => {
     const run = readRun((await form(c)).run);
-    return c.json(await resetParty(uuid(c.req.param('party')), run));
+    return c.json(await resetParty(c.get('partyId'), run));
   })
-  .post('/:party/scenes/:scene/open', async c => {
+  .post('/scenes/:scene/open', async c => {
     const run = readRun((await form(c)).run);
-    return c.json(await openScene(uuid(c.req.param('party')), uuid(c.req.param('scene')), run));
+    return c.json(await openScene(c.get('partyId'), uuid(c.req.param('scene')), run));
   })
-  .post('/:party/characters/:character/entries/:kind/:entry', async c => {
-    const partyId = uuid(c.req.param('party'));
+  .post('/characters/:character/entries/:kind/:entry', async c => {
+    const partyId = c.get('partyId');
     const characterId = uuid(c.req.param('character'));
     const entryId = uuid(c.req.param('entry'));
     const kind = c.req.param('kind');
@@ -47,9 +48,9 @@ export const masterGameplayRoutes = new Hono()
     return c.json(await editEntry(partyId, characterId, entryId, { kind, version, run: readRun(body.run), ...values }));
   });
 
-export const playerGameplayRoutes = new Hono()
-  .get('/:party/images/:file', async c => {
-    const party = uuid(c.req.param('party'));
+export const playerGameplayRoutes = new Hono<PartyContext>()
+  .get('/images/:file', async c => {
+    const party = c.get('partyId');
     const token = readPlayerToken(c);
     if (!token) throw new ApiError(401, 'Войдите в партию.');
     return db.transaction(async tx => {
@@ -59,16 +60,16 @@ export const playerGameplayRoutes = new Hono()
       return readImage(tx, party, c.req.param('file'), person.id);
     }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
   })
-  .get('/:party/card', async c => {
+  .get('/card', async c => {
     const token = readPlayerToken(c);
     if (!token) return c.json({ error: 'Войдите в партию.' }, 401);
-    const card = await readCard(c.req.param('party').toLowerCase(), token);
+    const card = await readCard(c.get('partyId'), token);
     return card ? c.json(card) : c.json({ error: 'Войдите в партию.' }, 401);
   })
-  .post('/:party/memories/:id/open', bodyLimit({ maxSize: 4096 }), async c => {
+  .post('/memories/:id/open', bodyLimit({ maxSize: 4096 }), async c => {
     const token = readPlayerToken(c);
     if (!token) return c.json({ error: 'Войдите в партию.' }, 401);
-    const partyId = c.req.param('party').toLowerCase();
+    const partyId = c.get('partyId');
     const memoryId = c.req.param('id');
     if (!uuidPattern.test(memoryId)) return c.json({ error: 'Ячейка не найдена.' }, 404);
     const request = await c.req.json().catch(() => null);

@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
-import { masterParties, masterRequest, type Draft } from '../../../entities/game';
+import { masterPartyApi, masterRequest, type Draft } from '../../../entities/game';
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger,
   Button, Message
 } from '../../../shared/ui';
 
 export function ResetParty({ party, refresh }: {
-  party: Pick<Draft, 'id' | 'name' | 'run'>;
+  party: Pick<Draft, 'name' | 'run'>;
   refresh: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -20,7 +20,7 @@ export function ResetParty({ party, refresh }: {
     setBusy(true);
     setError('');
     try {
-      await masterRequest(masterParties + '/' + party.id + '/reset', { run: party.run });
+      await masterRequest(masterPartyApi + '/reset', { run: party.run });
       await refresh();
     } catch (reason) {
       setError((reason as Error).message);
@@ -35,7 +35,7 @@ export function ResetParty({ party, refresh }: {
       if (next) setError('');
       setOpen(next);
     }}>
-      <AlertDialogTrigger asChild><Button variant="secondary">Сброс после репетиции</Button></AlertDialogTrigger>
+      <AlertDialogTrigger asChild><Button variant="secondary">Сбросить прогресс</Button></AlertDialogTrigger>
       <AlertDialogContent className="reset-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}>
         <AlertDialogTitle>Сбросить прогресс?</AlertDialogTitle>
         <AlertDialogDescription asChild>

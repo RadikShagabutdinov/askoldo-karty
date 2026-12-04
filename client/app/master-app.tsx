@@ -1,41 +1,30 @@
-import { useCallback, type ReactNode } from 'react';
-import { masterParties, masterRequest, type Draft, type Party } from '../entities/game';
+import { useCallback, useEffect } from 'react';
+import { masterPartyApi, masterRequest, type Draft } from '../entities/game';
 import { networkError, useMasterSession } from '../features/master-session';
 import { MasterLoginPage } from '../pages/master-login';
-import { PartyListPage } from '../pages/party-list';
 import { useRefresh } from '../shared/lib';
+import { partyPath } from '../shared/navigation';
 import { Back, Button, ConnectionMessage, Message } from '../shared/ui';
 import { GameShell } from './game-shell';
 import { MasterParty } from './master-party';
 import { masterRoute } from './routes';
 
-function MasterData<T>({ url, poll = false, children }: {
-  url: string;
-  poll?: boolean | ((data: T) => boolean);
-  children: (data: T, refresh: () => Promise<void>) => ReactNode;
-}) {
-  const load = useCallback(() => masterRequest<T>(url), [url]);
-  const { value, error, refresh } = useRefresh(load, poll);
-  return <>
-    {error && <ConnectionMessage message={error} retry={refresh}>
-      {!value && <Back path="/">К списку партий</Back>}
-    </ConnectionMessage>}
-    {value ? children(value, refresh) : !error && <p role="status">Загружаем…</p>}
-  </>;
-}
-
 function Cabinet({ hash }: { hash: string }) {
   const route = masterRoute(hash);
-  if (route === null) {
-    return <MasterData<Party[]> key="list" url={masterParties}>
-      {parties => <PartyListPage parties={parties} />}
-    </MasterData>;
-  }
-
-  return <MasterData<Draft> key={hash} url={masterParties + '/' + encodeURIComponent(route.partyId)}
-    poll={draft => Boolean(draft.startedAt)}>
-    {(draft, refresh) => <MasterParty key={draft.run} draft={draft} segments={route.segments} refresh={refresh} />}
-  </MasterData>;
+  const url = route.legacyId ? '/api/admin/parties/' + encodeURIComponent(route.legacyId) : masterPartyApi;
+  const load = useCallback(() => masterRequest<Draft>(url), [url]);
+  const { value: draft, error, refresh } = useRefresh(load, draft => Boolean(draft.startedAt));
+  const canonicalHash = '#' + [partyPath, ...route.segments].join('/');
+  useEffect(() => {
+    if (draft && route.legacyId) location.replace(canonicalHash);
+  }, [draft, route.legacyId, canonicalHash]);
+  return <>
+    {error && <ConnectionMessage message={error} retry={refresh}>
+      {!draft && route.legacyId && <Back path="/">К партии</Back>}
+    </ConnectionMessage>}
+    {draft ? <MasterParty key={draft.run} draft={draft} segments={route.segments} refresh={refresh} />
+      : !error && <p role="status">Загружаем…</p>}
+  </>;
 }
 
 export function MasterApp({ hash, clearHash }: { hash: string; clearHash: () => void }) {
@@ -50,7 +39,7 @@ export function MasterApp({ hash, clearHash }: { hash: string; clearHash: () => 
     </>}
     {session.screen === 'login' && <MasterLoginPage code={session.code} changeCode={session.changeCode}
       fieldError={session.fieldError} busy={session.busy} login={session.login} />}
-    {session.screen === 'cabinet' && <Cabinet hash={hash} />}
+    {session.screen === 'cabinet' && <Cabinet key={hash} hash={hash} />}
     {session.notice && <Message>{session.notice}</Message>}
   </GameShell>;
 }

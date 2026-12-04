@@ -1,6 +1,6 @@
 import { requestHttp } from '../../../shared/api';
 
-export const masterParties = '/api/admin/parties';
+export const masterPartyApi = '/api/admin/party';
 export const masterSessionEnded = 'master-session-ended';
 
 export async function masterRequest<T>(url: string, data?: unknown): Promise<T> {

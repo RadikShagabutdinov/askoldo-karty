@@ -2,18 +2,19 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
-import { masterAuthRoutes, playerAuthRoutes, requireMaster, validatePlayerParty } from '../modules/auth';
+import { masterAuthRoutes, playerAuthRoutes, requireMaster } from '../modules/auth';
 import { masterGameplayRoutes, playerGameplayRoutes } from '../modules/gameplay';
 import { partyPreparationRoutes } from '../modules/party-preparation';
 import { ApiError } from '../shared/http';
+import { activePartyId, withParty, type PartyContext } from '../shared/http/party-context';
 
 export function createApp() {
-  const app = new Hono();
-  const masterParties = '/api/admin/parties';
-  const playerParties = '/api/player/parties';
+  const app = new Hono<PartyContext>();
+  const masterParty = '/api/admin/party';
+  const player = '/api/player';
 
   const isUpload = (path: string, type?: string) => type?.startsWith('multipart/form-data;') &&
-    /^\/api\/admin\/parties\/[^/]+\/(?:scenes|characters\/[^/]+\/memories)$/.test(path);
+    /^\/api\/admin\/party\/(?:scenes|characters\/[^/]+\/memories)$/.test(path);
 
   app.use('/api/*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
@@ -27,22 +28,37 @@ export function createApp() {
   });
 
   app.use('/api/admin/*', requireMaster);
-  app.use(masterParties + '/*', (c, next) => {
+  app.use(masterParty + '/*', (c, next) => {
     const upload = isUpload(c.req.path, c.req.header('Content-Type'));
     return bodyLimit({ maxSize: (upload ? 96 : 4) * 1024 * 1024,
       onError: ctx => ctx.json({ error: upload ? 'Файлы одного сохранения превышают 96 МиБ.' : 'Слишком большой объём текста для одного сохранения.' }, 413)
     })(c, next);
   });
-  app.use(playerParties + '/:party/*', validatePlayerParty);
+  app.use(masterParty + '/*', withParty);
+  app.use(player + '/*', withParty);
 
   app.route('/api', masterAuthRoutes);
-  app.route(masterParties, partyPreparationRoutes);
-  app.route(masterParties, masterGameplayRoutes);
-  app.route(playerParties, playerAuthRoutes);
-  app.route(playerParties, playerGameplayRoutes);
+  app.route(masterParty, partyPreparationRoutes);
+  app.route(masterParty, masterGameplayRoutes);
+  app.route(player, playerAuthRoutes);
+  app.route(player, playerGameplayRoutes);
   app.get('/api/admin/cabinet', c => c.json({ title: 'Кабинет мастера' }));
 
-  app.get('/', serveStatic({ path: './dist/index.html' }));
+  app.get('/api/admin/parties/:party', async c => {
+    const id = c.req.param('party').toLowerCase();
+    if (id !== await activePartyId()) return c.json({ error: 'Партия не найдена.' }, 404);
+    return c.redirect(masterParty);
+  });
+
+  const serveClient = serveStatic({ path: './dist/index.html' });
+  app.get('/', async (c, next) => {
+    const legacyParty = c.req.query('party');
+    if (legacyParty === undefined) return serveClient(c, next);
+    c.header('Cache-Control', 'no-store');
+    if (legacyParty.toLowerCase() === await activePartyId()) return c.redirect('/play');
+    return c.text('Партия не найдена. Проверьте ссылку.', 404);
+  });
+  app.get('/play', serveClient);
   app.get('/assets/*', serveStatic({ root: './dist' }));
   app.onError((error, c) => {
     if (error instanceof ApiError) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { entryKey, loadPlayerCard, logoutPlayer } from '../entities/game';
 import { PlayerLoginPage, PlayerWaitingPage } from '../pages/player-access';
 import { PlayerCardPage } from '../pages/player-card';
@@ -7,11 +7,10 @@ import { useRefresh } from '../shared/lib';
 import { Back, ConnectionMessage } from '../shared/ui';
 import { GameShell } from './game-shell';
 
-export function PlayerApp({ partyId, hash, clearHash }: {
-  partyId: string; hash: string; clearHash: () => void;
+export function PlayerApp({ hash, clearHash }: {
+  hash: string; clearHash: () => void;
 }) {
-  const load = useCallback(() => loadPlayerCard(partyId), [partyId]);
-  const { value: card, refresh, error, reset } = useRefresh(load, true);
+  const { value: card, refresh, error, reset } = useRefresh(loadPlayerCard, true);
   const [notice, setNotice] = useState('');
   const [leaving, setLeaving] = useState(false);
   const previousEntry = useRef<string | null>(null);
@@ -20,7 +19,7 @@ export function PlayerApp({ partyId, hash, clearHash }: {
     setNotice('');
     setLeaving(true);
     try {
-      await logoutPlayer(partyId);
+      await logoutPlayer();
       clearHash();
       reset(null);
     } catch (reason) {
@@ -46,10 +45,10 @@ export function PlayerApp({ partyId, hash, clearHash }: {
     back={entry && <Back path="map">К карте</Back>}>
     {(error || notice) && <ConnectionMessage message={notice || error} retry={notice ? logout : refresh} />}
     {card === undefined && !error && <p role="status">Открываем партию…</p>}
-    {card === null && <PlayerLoginPage partyId={partyId} refresh={refresh} />}
+    {card === null && <PlayerLoginPage refresh={refresh} />}
     {card?.status === 'waiting' && <PlayerWaitingPage />}
     {card?.status === 'started' && (entry
-      ? <PlayerMemoryPage key={card.run} run={card.run} partyId={partyId} entry={entry} refresh={refresh} />
+      ? <PlayerMemoryPage key={card.run} run={card.run} entry={entry} refresh={refresh} />
       : <PlayerCardPage card={card} />)}
   </GameShell>;
 }

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { masterParties, masterRequest } from '../../../entities/game';
+import { masterPartyApi, masterRequest } from '../../../entities/game';
 import { Button, Message } from '../../../shared/ui';
 
-export function OpenMemory({ run, partyId, kind, id, refresh }: {
-  run: number; partyId: string; kind: 'scene' | 'music'; id: string; refresh: () => Promise<void>;
+export function OpenMemory({ run, kind, id, refresh }: {
+  run: number; kind: 'scene' | 'music'; id: string; refresh: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -12,7 +12,7 @@ export function OpenMemory({ run, partyId, kind, id, refresh }: {
     setBusy(true);
     setError('');
     try {
-      await masterRequest(masterParties + '/' + partyId + (kind === 'scene' ? '/scenes/' : '/music/') + id + '/open', { run });
+      await masterRequest(masterPartyApi + (kind === 'scene' ? '/scenes/' : '/music/') + id + '/open', { run });
       await refresh();
     } catch (reason) {
       setError((reason as Error).message);

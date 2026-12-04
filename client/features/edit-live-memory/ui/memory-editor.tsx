@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Availability, masterParties, masterRequest, type EditableEntry } from '../../../entities/game';
+import { Availability, masterPartyApi, masterRequest, type EditableEntry } from '../../../entities/game';
 import { go, partyPath } from '../../../shared/navigation';
 import { Area, Back, Message, SubmitForm } from '../../../shared/ui';
 
-export function MemoryEditor({ run, entry, partyId, characterId }: {
-  run: number; entry: EditableEntry; partyId: string; characterId: string;
+export function MemoryEditor({ run, entry, characterId }: {
+  run: number; entry: EditableEntry; characterId: string;
 }) {
-  const path = partyPath(partyId) + '/characters/' + characterId;
-  const url = masterParties + '/' + partyId + '/characters/' + characterId + '/entries/' + entry.source + '/' + entry.id;
+  const path = partyPath + '/characters/' + characterId;
+  const url = masterPartyApi + '/characters/' + characterId + '/entries/' + entry.source + '/' + entry.id;
   const [original] = useState(entry);
   return <>
     <Back path={path}>К персонажу</Back>
