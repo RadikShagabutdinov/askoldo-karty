@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { masterParties, masterRequest } from '../../../entities/game';
-import { Button } from '../../../shared/ui';
+import { Button, Message } from '../../../shared/ui';
 
 type Incomplete = { number: string; fields: string[] };
 
@@ -30,7 +30,7 @@ export function StartParty({ run, partyId, refresh }: { run: number; partyId: st
 
   return <>
     <Button disabled={busy} onClick={start}>{busy ? 'Запускаем…' : startPending ? 'Повторить' : 'Начать партию'}</Button>
-    {error && <p className="message" role="alert">{error}</p>}
+    {error && <Message>{error}</Message>}
     {incomplete.length > 0 && <ul>{incomplete.map(person => <li key={person.number}>
       № {person.number} · {person.fields.join(', ')}
     </li>)}</ul>}

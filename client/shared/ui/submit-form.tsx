@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from './button';
+import { Message } from './message';
 
 export function SubmitForm({ children, label, pendingLabel, save }: {
   children: ReactNode; label: string; pendingLabel: string; save: (data: FormData) => Promise<void>
@@ -18,7 +19,7 @@ export function SubmitForm({ children, label, pendingLabel, save }: {
   }
   return <form onSubmit={submit}>
     <fieldset className="form-fields" disabled={busy}>{children}</fieldset>
-    {error && <p className="message" role="alert">{error}</p>}
+    {error && <Message>{error}</Message>}
     <Button type="submit" disabled={busy}>{busy ? pendingLabel : label}</Button>
   </form>;
 }

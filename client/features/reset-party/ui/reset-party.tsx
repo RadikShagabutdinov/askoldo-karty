@@ -1,18 +1,22 @@
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { masterParties, masterRequest, type Draft } from '../../../entities/game';
-import { Button } from '../../../shared/ui';
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger,
+  Button, Message
+} from '../../../shared/ui';
 
 export function ResetParty({ party, refresh }: {
   party: Pick<Draft, 'id' | 'name' | 'run'>;
   refresh: () => Promise<void>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useId();
-  const details = useId();
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const confirm = useRef<HTMLButtonElement>(null);
 
   async function reset() {
+    if (busy) return;
+    confirm.current?.focus();
     setBusy(true);
     setError('');
     try {
@@ -26,22 +30,28 @@ export function ResetParty({ party, refresh }: {
   }
 
   return <section>
-    <Button className="secondary" onClick={() => {
-      setError('');
-      dialog.current?.showModal();
-    }}>Сброс после репетиции</Button>
-    <dialog ref={dialog} className="reset-dialog" aria-labelledby={title} aria-describedby={details}
-      onCancel={event => { if (busy) event.preventDefault(); }}>
-      <h2 id={title}>Сбросить прогресс?</h2>
-      <div id={details}>
-        <p>Партия «{party.name}» вернётся в ожидание старта. Предметы, сцены и музыкальные ячейки закроются.</p>
-        <p>Персонажи, ссылка, коды, вложения и исправленные тексты сохранятся.</p>
-      </div>
-      {error && <p className="message" role="alert">{error}</p>}
-      <div className="reset-actions">
-        <Button autoFocus className="secondary" disabled={busy} onClick={() => dialog.current?.close()}>Отмена</Button>
-        <Button disabled={busy} onClick={reset}>{busy ? 'Сбрасываем…' : 'Сбросить и ждать старта'}</Button>
-      </div>
-    </dialog>
+    <AlertDialog open={open} onOpenChange={next => {
+      if (busy) return;
+      if (next) setError('');
+      setOpen(next);
+    }}>
+      <AlertDialogTrigger asChild><Button variant="secondary">Сброс после репетиции</Button></AlertDialogTrigger>
+      <AlertDialogContent className="reset-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}>
+        <AlertDialogTitle>Сбросить прогресс?</AlertDialogTitle>
+        <AlertDialogDescription asChild>
+          <div className="reset-description">
+            <p>Партия «{party.name}» вернётся в ожидание старта. Предметы, сцены и музыкальные ячейки закроются.</p>
+            <p>Персонажи, ссылка, коды, вложения и исправленные тексты сохранятся.</p>
+          </div>
+        </AlertDialogDescription>
+        {error && <Message>{error}</Message>}
+        <div className="reset-actions">
+          <AlertDialogCancel className="game-button" variant="secondary" disabled={busy}>Отмена</AlertDialogCancel>
+          <Button ref={confirm} aria-disabled={busy} onClick={reset}>
+            {busy ? 'Сбрасываем…' : 'Сбросить и ждать старта'}
+          </Button>
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
   </section>;
 }

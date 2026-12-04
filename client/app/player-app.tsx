@@ -32,7 +32,7 @@ export function PlayerApp({ partyId, hash, clearHash }: {
   return <main className="player">
     {card && <header className="masthead">
       <span>Аскольдо карты</span>
-      <Button className="quiet" disabled={leaving} onClick={logout}>Выйти из карты</Button>
+      <Button variant="ghost" disabled={leaving} onClick={logout}>Выйти из карты</Button>
     </header>}
     {(error || notice) && <ConnectionMessage message={notice || error} retry={notice ? logout : refresh} />}
     {card === undefined && !error && <p role="status">Открываем партию…</p>}

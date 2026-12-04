@@ -4,7 +4,7 @@ import { networkError, useMasterSession } from '../features/master-session';
 import { MasterLoginPage } from '../pages/master-login';
 import { PartyListPage } from '../pages/party-list';
 import { useRefresh } from '../shared/lib';
-import { Back, Button, ConnectionMessage } from '../shared/ui';
+import { Back, Button, ConnectionMessage, Message } from '../shared/ui';
 import { MasterParty } from './master-party';
 import { masterRoute } from './routes';
 
@@ -50,12 +50,12 @@ export function MasterApp({ hash, clearHash }: { hash: string; clearHash: () => 
       fieldError={session.fieldError} busy={session.busy} login={session.login} />}
     {session.screen === 'cabinet' && <>
       <header className="masthead"><span>{session.title}</span>
-        <Button className="quiet" disabled={session.busy} onClick={session.logout}>
+        <Button variant="ghost" disabled={session.busy} onClick={session.logout}>
           {session.busy ? 'Выходим…' : 'Выйти'}
         </Button>
       </header>
       <Cabinet hash={hash} />
     </>}
-    {session.notice && <p className="message" role="alert">{session.notice}</p>}
+    {session.notice && <Message>{session.notice}</Message>}
   </main>;
 }

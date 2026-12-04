@@ -3,7 +3,7 @@ import { OpenMemory } from '../../../features/open-memory';
 import { ResetParty } from '../../../features/reset-party';
 import { PlayerLink } from '../../../features/share-party';
 import { partyPath } from '../../../shared/navigation';
-import { Back, Row } from '../../../shared/ui';
+import { ActionLink, Back, ListItem, Row } from '../../../shared/ui';
 
 export function RunningPartyPage({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
   const base = partyPath(draft.id);
@@ -12,18 +12,18 @@ export function RunningPartyPage({ draft, refresh }: { draft: Draft; refresh: ()
     <h1>{draft.name}</h1>
     <p className="subtitle">Партия началась</p>
     <PlayerLink partyId={draft.id} />
-    <a className="action" href={'#' + base + '/music'}>Музыка партии</a>
+    <ActionLink href={'#' + base + '/music'}>Музыка партии</ActionLink>
     <section>
       <h2>Сцены</h2>
       <div className="rows">{draft.scenes.map(scene => {
         const memberIds = new Set(draft.members.filter(member => member.sceneId === scene.id).map(member => member.characterId));
         const numbers = draft.people.filter(person => memberIds.has(person.id)).map(person => '№ ' + person.number);
-        return <div className="list-row scene-row" key={scene.id}>
+        return <ListItem className="scene-row" key={scene.id}>
           <div className="scene-details">{scene.name}<small>Участники {numbers.join(', ')}</small></div>
           {scene.openedAt
             ? <small role="status">Открыта</small>
             : <OpenMemory run={draft.run} partyId={draft.id} kind="scene" id={scene.id} refresh={refresh} />}
-        </div>;
+        </ListItem>;
       })}</div>
       {!draft.scenes.length && <p>В партии нет сцен.</p>}
     </section>

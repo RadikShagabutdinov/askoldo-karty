@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { masterParties, masterRequest } from '../../../entities/game';
-import { Button } from '../../../shared/ui';
+import { Button, Message } from '../../../shared/ui';
 
 export function OpenMemory({ run, partyId, kind, id, refresh }: {
   run: number; partyId: string; kind: 'scene' | 'music'; id: string; refresh: () => Promise<void>;
@@ -23,6 +23,6 @@ export function OpenMemory({ run, partyId, kind, id, refresh }: {
 
   return <>
     <Button disabled={busy} onClick={open}>{busy ? 'Открываем…' : error ? 'Повторить' : kind === 'scene' ? 'Открыть сцену' : 'Открыть воспоминание'}</Button>
-    {error && <p className="message scene-error" role="alert">{error}</p>}
+    {error && <Message className="scene-error">{error}</Message>}
   </>;
 }

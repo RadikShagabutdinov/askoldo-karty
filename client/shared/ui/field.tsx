@@ -1,13 +1,15 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
+import { Field as ShadcnField, FieldError, FieldLabel } from './shadcn/field';
+import { Input } from './shadcn/input';
+import { NativeSelect } from './shadcn/native-select';
+import { Textarea } from './shadcn/textarea';
 
-type FieldLabelProps = { id: string; label: string; error?: string; children: ReactNode };
-
-function FieldLabel({ id, label, error, children }: FieldLabelProps) {
-  return <div className="field">
-    <label htmlFor={id}>{label}</label>
+function LabeledField({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
+  return <ShadcnField className="field" data-invalid={error ? true : undefined}>
+    <FieldLabel htmlFor={id}>{label}</FieldLabel>
     {children}
-    {error && <p className="message" id={id + '-error'} role="alert">{error}</p>}
-  </div>;
+    {error && <FieldError className="message" id={id + '-error'}>{error}</FieldError>}
+  </ShadcnField>;
 }
 
 export type FieldProps = ComponentProps<'input'> & { label: string; error?: string };
@@ -16,15 +18,23 @@ export function Field({ label, error, id: suppliedId, 'aria-describedby': descri
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
   const description = error ? [describedBy, id + '-error'].filter(Boolean).join(' ') : describedBy;
-  return <FieldLabel id={id} label={label} error={error}>
-    <input {...input} id={id} aria-invalid={error ? true : input['aria-invalid']} aria-describedby={description} />
-  </FieldLabel>;
+  return <LabeledField id={id} label={label} error={error}>
+    <Input {...input} id={id} aria-invalid={error ? true : input['aria-invalid']} aria-describedby={description} />
+  </LabeledField>;
 }
 
 export function Area({ label, id: suppliedId, ...props }: ComponentProps<'textarea'> & { label: string }) {
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
-  return <FieldLabel id={id} label={label}>
-    <textarea rows={3} maxLength={32000} {...props} id={id} />
-  </FieldLabel>;
+  return <LabeledField id={id} label={label}>
+    <Textarea rows={3} maxLength={32000} {...props} id={id} />
+  </LabeledField>;
+}
+
+export function SelectField({ label, id: suppliedId, ...props }: ComponentProps<typeof NativeSelect> & { label: string }) {
+  const generatedId = useId();
+  const id = suppliedId ?? generatedId;
+  return <LabeledField id={id} label={label}>
+    <NativeSelect {...props} id={id} />
+  </LabeledField>;
 }

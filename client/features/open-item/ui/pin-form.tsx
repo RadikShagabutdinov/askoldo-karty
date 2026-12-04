@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Button } from '../../../shared/ui';
+import { Button, Message } from '../../../shared/ui';
 import { openItem, PinField, PlayerConnectionError } from '../../../entities/game';
 
 export function PinForm({ run, partyId, entryId, refresh }: { run: number; partyId: string; entryId: string; refresh: () => Promise<void> }) {
@@ -28,7 +28,7 @@ export function PinForm({ run, partyId, entryId, refresh }: { run: number; party
   return <form onSubmit={submit}>
     <PinField autoComplete="off" required readOnly={busy} error={pinError}
       onChange={() => { setPinError(''); setConnectionError(''); }} />
-    {connectionError && <p className="message" role="alert">{connectionError}</p>}
+    {connectionError && <Message>{connectionError}</Message>}
     <Button type="submit" disabled={busy}>
       {busy ? 'Открываем…' : connectionError ? 'Повторить' : 'Открыть воспоминание'}
     </Button>

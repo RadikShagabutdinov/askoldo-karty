@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { masterParties, type Draft } from '../../entities/game';
 import { OpenMemory } from '../../features/open-memory';
 import { partyPath } from '../../shared/navigation';
-import { Back, Field } from '../../shared/ui';
+import { ActionLink, Back, Disclosure, Field, ListItem } from '../../shared/ui';
 
 export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
   const [query, setQuery] = useState('');
@@ -21,24 +21,24 @@ export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Pr
     <Back path={base}>К партии</Back>
     <h1>Музыка партии</h1>
     <p className="subtitle">Готово файлов · {ready} из {rows.length}</p>
-    {missing.length > 0 && <details className="share"><summary>Каких файлов не хватает · {missing.length}</summary>
+    {missing.length > 0 && <Disclosure label={'Каких файлов не хватает · ' + missing.length}>
       <ul>{missing.map(({ person, slot, trait, song }) => <li key={person.id + slot}>№ {person.number} · {trait}{song && ' · ' + song.name}</li>)}</ul>
-    </details>}
-    {ready > 0 && <a className="action" href={api + '/music.zip'} download>Скачать подборку</a>}
+    </Disclosure>}
+    {ready > 0 && <ActionLink href={api + '/music.zip'} download>Скачать подборку</ActionLink>}
     {rows.length ? <section>
       <Field label="Найти по названию или номеру персонажа" type="search" value={query} onChange={e => setQuery(e.target.value)} />
-      <div className="rows">{visible.map(({ person, slot, trait, song }) => <div className="list-row scene-row" key={person.id + slot}>
+      <div className="rows">{visible.map(({ person, slot, trait, song }) => <ListItem className="scene-row music-row" key={person.id + slot}>
         <div className="scene-details">
           <small>№ {person.number} · {trait}</small>
           {song?.name || 'Ждём песню'}
           {song && <small>{song.audioFile ? 'Файл готов' : 'Есть ссылка'}</small>}
-          {song?.trackUrl && <a className="action" target="_blank" rel="noreferrer" href={song.trackUrl}>Открыть трек</a>}
+          {song?.trackUrl && <ActionLink target="_blank" rel="noreferrer" href={song.trackUrl}>Открыть трек</ActionLink>}
         </div>
-        {!draft.startedAt ? <a className="action" href={'#' + base + '/music/' + person.id + '/' + slot}>
-          {song ? 'Изменить' : 'Добавить песню'}</a>
+        {!draft.startedAt ? <ActionLink href={'#' + base + '/music/' + person.id + '/' + slot}>
+          {song ? 'Изменить' : 'Добавить песню'}</ActionLink>
           : song && (song.openedAt ? <small role="status">Воспоминание открыто</small> :
             <OpenMemory run={draft.run} partyId={draft.id} kind="music" id={song.id} refresh={refresh} />)}
-      </div>)}</div>
+      </ListItem>)}</div>
       {!visible.length && <p>Совпадений нет.</p>}
     </section> : <p>Добавьте персонажа, чтобы подготовить его песни.</p>}
   </>;

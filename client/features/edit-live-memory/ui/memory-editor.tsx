@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Availability, masterParties, masterRequest, type EditableEntry } from '../../../entities/game';
 import { go, partyPath } from '../../../shared/navigation';
-import { Area, Back, SubmitForm } from '../../../shared/ui';
+import { Area, Back, Message, SubmitForm } from '../../../shared/ui';
 
 export function MemoryEditor({ run, entry, partyId, characterId }: {
   run: number; entry: EditableEntry; partyId: string; characterId: string;
@@ -13,9 +13,9 @@ export function MemoryEditor({ run, entry, partyId, characterId }: {
     <Back path={path}>К персонажу</Back>
     <h1>{entry.name}</h1>
     <p className="subtitle"><Availability available={entry.available} /></p>
-    {original.version !== entry.version && <p className="message" role="status">
+    {original.version !== entry.version && <Message role="status">
       Текст изменился. Чтобы загрузить сохранённый вариант, вернитесь к персонажу и откройте ячейку снова.
-    </p>}
+    </Message>}
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить воспоминание" save={async data => {
       await masterRequest(url, { ...Object.fromEntries(data), version: original.version, run });
       go(path);

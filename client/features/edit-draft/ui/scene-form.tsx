@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { masterParties, type Draft, type Scene } from '../../../entities/game';
 import { go, partyPath } from '../../../shared/navigation';
-import { Area, Field, Back, SubmitForm } from '../../../shared/ui';
+import { Area, Back, CheckField, Field, SubmitForm } from '../../../shared/ui';
 import { ImageField } from './image-field';
 import { saveMedia } from './save-media';
 
@@ -36,9 +36,8 @@ export function SceneForm({ draft, scene }: { draft: Draft; scene?: Scene }) {
       <fieldset className="participants">
         <legend>Участники · {selected.size}</legend>
         <Field label="Найти по номеру" type="search" inputMode="numeric" value={filter} onChange={e => setFilter(e.target.value)} />
-        <div className="choices">{visible.map(p => <label key={p.id}>
-          <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggle(p.id)} />№ {p.number}
-        </label>)}</div>
+        <div className="choices">{visible.map(p => <CheckField key={p.id} label={'№ ' + p.number}
+          checked={selected.has(p.id)} onCheckedChange={() => toggle(p.id)} />)}</div>
         {!visible.length && <p>{draft.people.length ? 'Совпадений нет.' : 'Сначала добавьте персонажа в партию.'}</p>}
       </fieldset>
       {draft.people.filter(p => selected.has(p.id)).map(p => <fieldset className="fragment" key={p.id}>
