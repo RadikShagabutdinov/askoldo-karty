@@ -18,7 +18,7 @@
 
 ### Компоненты интерфейса
 
-Основа интерфейса — [shadcn/ui](https://ui.shadcn.com/) на Radix и Tailwind CSS 4. Исходники из реестра лежат в `client/shared/ui/shadcn/`, а компоненты для экранов доступны через публичный `client/shared/ui/index.ts`. Палитра Arctic Ice и стили приложения заданы в `client/app/styles.css`.
+Основа интерфейса — [shadcn/ui](https://ui.shadcn.com/) на Radix и Tailwind CSS 4. Исходники из реестра лежат в `client/shared/ui/shadcn/`, а компоненты для экранов доступны через публичный `client/shared/ui/index.ts`. Палитра и стеклянные поверхности оформления «Северная лаборатория» заданы в `client/app/styles.css`.
 
 Чтобы добавить компонент, из корня проекта сначала выполните `npx shadcn@4.24.0 add <компонент> --dry-run`, затем ту же команду без `--dry-run`. Если CLI добавил `import { cn } from 'cn'`, направьте его на `@/shared/ui/shadcn/utils` и уберите добавленную зависимость `cn`. Подключите компонент через `shared/ui`, проверьте `npm run build` и состояние экрана на узкой ширине. Отдельный MCP для этого не требуется.
 

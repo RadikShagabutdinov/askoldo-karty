@@ -7,7 +7,6 @@ export const networkError = 'Не удалось связаться с серв�
 
 export function useMasterSession(clearHash: () => void) {
   const [screen, setScreen] = useState<Screen>('loading');
-  const [title, setTitle] = useState('');
   const [code, setCode] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [notice, setNotice] = useState('');
@@ -21,7 +20,6 @@ export function useMasterSession(clearHash: () => void) {
         return;
       }
       if (!response.ok) throw new Error();
-      setTitle((await response.json()).title);
       setScreen('cabinet');
     } catch {
       setScreen('unavailable');
@@ -84,5 +82,5 @@ export function useMasterSession(clearHash: () => void) {
     void openCabinet();
   }
 
-  return { screen, title, code, changeCode, fieldError, notice, busy, login, logout, retry };
+  return { screen, code, changeCode, fieldError, notice, busy, login, logout, retry };
 }

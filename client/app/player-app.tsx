@@ -1,10 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { entryKey, loadPlayerCard, logoutPlayer } from '../entities/game';
 import { PlayerLoginPage, PlayerWaitingPage } from '../pages/player-access';
 import { PlayerCardPage } from '../pages/player-card';
 import { PlayerMemoryPage } from '../pages/player-memory';
 import { useRefresh } from '../shared/lib';
-import { Button, ConnectionMessage } from '../shared/ui';
+import { Back, ConnectionMessage } from '../shared/ui';
+import { GameShell } from './game-shell';
 
 export function PlayerApp({ partyId, hash, clearHash }: {
   partyId: string; hash: string; clearHash: () => void;
@@ -13,6 +14,7 @@ export function PlayerApp({ partyId, hash, clearHash }: {
   const { value: card, refresh, error, reset } = useRefresh(load, true);
   const [notice, setNotice] = useState('');
   const [leaving, setLeaving] = useState(false);
+  const previousEntry = useRef<string | null>(null);
 
   async function logout() {
     setNotice('');
@@ -29,11 +31,19 @@ export function PlayerApp({ partyId, hash, clearHash }: {
   }
 
   const entry = card?.status === 'started' && card.entries.find(item => '#entry/' + entryKey(item) === hash);
-  return <main className="player">
-    {card && <header className="masthead">
-      <span>Аскольдо карты</span>
-      <Button variant="ghost" disabled={leaving} onClick={logout}>Выйти из карты</Button>
-    </header>}
+  const activeEntry = entry ? entryKey(entry) : null;
+  const started = card?.status === 'started';
+  useEffect(() => {
+    if (activeEntry) document.getElementById('memory-title')?.focus({ preventScroll: true });
+    else if (started && previousEntry.current) {
+      (document.getElementById('memory-' + previousEntry.current) ??
+        document.getElementById('character-title'))?.focus();
+    }
+    previousEntry.current = activeEntry;
+  }, [activeEntry, started]);
+
+  return <GameShell logout={card ? logout : undefined} leaving={leaving} map={started && !entry} compact
+    back={entry && <Back path="map">К карте</Back>}>
     {(error || notice) && <ConnectionMessage message={notice || error} retry={notice ? logout : refresh} />}
     {card === undefined && !error && <p role="status">Открываем партию…</p>}
     {card === null && <PlayerLoginPage partyId={partyId} refresh={refresh} />}
@@ -41,5 +51,5 @@ export function PlayerApp({ partyId, hash, clearHash }: {
     {card?.status === 'started' && (entry
       ? <PlayerMemoryPage key={card.run} run={card.run} partyId={partyId} entry={entry} refresh={refresh} />
       : <PlayerCardPage card={card} />)}
-  </main>;
+  </GameShell>;
 }

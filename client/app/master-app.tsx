@@ -5,6 +5,7 @@ import { MasterLoginPage } from '../pages/master-login';
 import { PartyListPage } from '../pages/party-list';
 import { useRefresh } from '../shared/lib';
 import { Back, Button, ConnectionMessage, Message } from '../shared/ui';
+import { GameShell } from './game-shell';
 import { MasterParty } from './master-party';
 import { masterRoute } from './routes';
 
@@ -39,7 +40,8 @@ function Cabinet({ hash }: { hash: string }) {
 
 export function MasterApp({ hash, clearHash }: { hash: string; clearHash: () => void }) {
   const session = useMasterSession(clearHash);
-  return <main>
+  return <GameShell logout={session.screen === 'cabinet' ? session.logout : undefined}
+    leaving={session.busy} compact={session.screen !== 'cabinet'}>
     {session.screen === 'loading' && <p role="status">Открываем кабинет…</p>}
     {session.screen === 'unavailable' && <>
       <h1>Кабинет недоступен</h1>
@@ -48,14 +50,7 @@ export function MasterApp({ hash, clearHash }: { hash: string; clearHash: () => 
     </>}
     {session.screen === 'login' && <MasterLoginPage code={session.code} changeCode={session.changeCode}
       fieldError={session.fieldError} busy={session.busy} login={session.login} />}
-    {session.screen === 'cabinet' && <>
-      <header className="masthead"><span>{session.title}</span>
-        <Button variant="ghost" disabled={session.busy} onClick={session.logout}>
-          {session.busy ? 'Выходим…' : 'Выйти'}
-        </Button>
-      </header>
-      <Cabinet hash={hash} />
-    </>}
+    {session.screen === 'cabinet' && <Cabinet hash={hash} />}
     {session.notice && <Message>{session.notice}</Message>}
-  </main>;
+  </GameShell>;
 }
