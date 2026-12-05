@@ -35,6 +35,7 @@
   --tile: #203247;
   --edge: #566c85;
   --action: #b1dbfd;
+  --window-light: #f0ca88;
   --soft: #c3d4e8;
   --ink: #f1f6fe;
   --surface: #101e30;
@@ -204,9 +205,14 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--cabinet-background);
+  background:
+    linear-gradient(
+      #090f1b73 calc(env(safe-area-inset-top) + 3rem),
+      transparent calc(env(safe-area-inset-top) + 4.5rem)
+    ),
+    var(--cabinet-background);
   background-color: var(--bg);
-  background-attachment: fixed;
+  background-attachment: scroll, fixed, fixed;
 }
 .cabinet-navigation {
   position: relative;
@@ -224,7 +230,7 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   color: var(--soft);
   font: 600 .875rem/1.25 var(--font-game);
 }
-.cabinet-status[data-started="true"] { color: var(--action); }
+.cabinet-status[data-started="true"] { color: var(--window-light); }
 .cabinet-status svg { flex: none; width: 1.125rem; height: 1.125rem; stroke-width: 1.75; }
 .cabinet-toolbar-actions { display: flex; flex: none; align-items: center; gap: .5rem; }
 .game-toolbar .cabinet-controls-trigger { width: 44px; padding: 0; }
@@ -270,12 +276,13 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   cursor: pointer;
 }
 .cabinet-tabs button[data-state="active"], .access-tabs button[data-state="active"] {
-  border-color: var(--action);
   background: var(--tile);
-  color: var(--ink);
+  color: var(--window-light);
 }
 @media (hover: hover) {
-  .cabinet-tabs button:hover, .access-tabs button:hover { border-color: var(--edge); color: var(--ink); }
+  .cabinet-tabs button[data-state="inactive"]:hover, .access-tabs button[data-state="inactive"]:hover {
+    color: color-mix(in srgb, var(--window-light) 60%, var(--soft));
+  }
 }
 .cabinet-tabs button:focus-visible, .access-tabs button:focus-visible { outline-offset: -3px; }
 .cabinet-main { margin-top: .7rem; }
@@ -361,9 +368,9 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .memory-tile:active, .game-toolbar .game-button:active { box-shadow: inset 0 2px 8px #050c1880; }
 .memory-status {
   display: flex; align-items: center; gap: .4rem;
-  margin: 0 0 .625rem; color: var(--action); font-size: .875rem; font-weight: 600;
+  margin: 0 0 .625rem; color: var(--soft); font-size: .875rem; font-weight: 600;
 }
-.memory-status[data-locked="true"] { color: var(--soft); }
+.memory-tile[data-locked="false"], .memory-status[data-locked="false"] { color: var(--window-light); }
 .memory-status svg { width: 1rem; height: 1rem; stroke-width: 1.65; }
 .memory-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
 .memory-body { display: block; padding: 1rem; border: 1px solid var(--glass-edge); border-radius: var(--radius); background: transparent; box-shadow: none; }

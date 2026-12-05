@@ -1,4 +1,4 @@
-import { Lock } from 'lucide-react';
+import { Lock, LockOpen } from 'lucide-react';
 import { Availability, MemoryImage, entryTitle, playerApi, type PlayerEntry } from '../../../entities/game';
 import { PinForm } from '../../../features/open-item';
 import { Card } from '../../../shared/ui';
@@ -7,9 +7,10 @@ export function PlayerMemoryPage({ run, entry, refresh }: {
   run: number; entry: PlayerEntry; refresh: () => Promise<void>;
 }) {
   const available = entry.body !== undefined;
+  const StatusIcon = available ? LockOpen : Lock;
   return <article className="player-memory">
     <p className="memory-status" data-locked={!available}>
-      {!available && <Lock aria-hidden="true" />}<Availability available={available} />
+      <StatusIcon aria-hidden="true" /><Availability available={available} />
     </p>
     <h1 id="memory-title" tabIndex={-1}>{entryTitle(entry)}</h1>
     {entry.hint && <p className="memory-copy">{entry.hint}</p>}
