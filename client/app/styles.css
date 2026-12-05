@@ -166,6 +166,96 @@ section > h2 + .game-button { margin-block: .7rem; }
 }
 .game-toolbar .game-exit { margin-inline-start: auto; }
 
+/* The cabinet scrolls over its own viewport-sized background. */
+.cabinet-shell {
+  --cabinet-glass: #101e30b8;
+  --cabinet-bar: #101e30e8;
+  padding-block-start: 0;
+}
+.cabinet-shell::before {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  background: linear-gradient(180deg, #090f1b30, #090f1b14 45%, #090f1ba8),
+    url("./severnaya-laboratoriya.webp") center 62% / cover;
+}
+html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-top)); }
+.cabinet-header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  width: min(100%, var(--shell-width));
+  margin-inline: auto;
+  padding: calc(.625rem + env(safe-area-inset-top)) .625rem .375rem;
+  border: 1px solid var(--glass-edge);
+  border-top: 0;
+  border-radius: 0 0 1rem 1rem;
+  background: var(--cabinet-bar);
+  backdrop-filter: blur(10px);
+}
+.cabinet-status {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding-inline-start: .3rem;
+  color: var(--soft);
+  font: 600 .875rem/1.25 var(--font-game);
+}
+.cabinet-status[data-started="true"] { color: var(--action); }
+.cabinet-status svg { flex: none; width: 1.125rem; height: 1.125rem; stroke-width: 1.75; }
+.cabinet-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .25rem;
+  margin-top: .375rem;
+}
+.cabinet-tabs button {
+  min-height: 44px;
+  padding: .4rem .25rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--soft);
+  font: 600 .875rem/1.2 var(--font-game);
+  cursor: pointer;
+}
+.cabinet-tabs button[data-state="active"] {
+  border-color: var(--action);
+  background: var(--tile);
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .cabinet-tabs button:hover { border-color: var(--edge); color: var(--ink); }
+}
+.cabinet-tabs button:focus-visible { outline-offset: -3px; }
+.cabinet-main { margin-top: .7rem; }
+.cabinet-actions, .cabinet-content, .cabinet-feedback {
+  padding: clamp(.75rem, 3.5vw, 1.125rem);
+  border: 1px solid var(--glass-edge);
+  border-radius: 1rem;
+  background: var(--cabinet-glass);
+  backdrop-filter: blur(5px);
+}
+.cabinet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: .25rem;
+  margin-bottom: .7rem;
+  padding-block: .375rem;
+}
+.cabinet-actions .share { min-width: 0; margin: 0; padding: 0; border: 0; }
+.cabinet-actions .share:has([data-state="open"]) { flex-basis: 100%; }
+.cabinet-actions .game-button { min-height: 44px; font-size: .875rem; }
+.cabinet-actions .cabinet-run-action > button { padding: .5rem .6rem; }
+.cabinet-run-action { min-width: 0; }
+.cabinet-feedback { margin-bottom: .7rem; }
+.cabinet-content[data-detail="true"] { background: var(--surface); backdrop-filter: none; }
+.cabinet-content > :first-child:not(.back) { margin-top: 0; }
+.cabinet-content > :last-child { margin-bottom: 0; }
+.cabinet-content .rows > :last-child { border-bottom: 0; }
+
 .character-identity {
   container-type: inline-size;
   min-height: clamp(17.5rem, 44svh, 24rem);
@@ -254,6 +344,8 @@ section > h2 + .game-button { margin-block: .7rem; }
     backdrop-filter: none;
   }
   .game-shell::before { display: none; }
+  .cabinet-shell { --cabinet-glass: var(--surface); --cabinet-bar: var(--surface); }
+  .cabinet-header, .cabinet-actions, .cabinet-content, .cabinet-feedback { backdrop-filter: none; }
   .character-number { color: var(--ink); }
 }
 

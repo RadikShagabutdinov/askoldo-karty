@@ -5,7 +5,7 @@ import { Area, Back, CheckField, Field, SubmitForm } from '../../../shared/ui';
 import { ImageField } from './image-field';
 import { saveMedia } from './save-media';
 
-export function SceneForm({ draft, scene }: { draft: Draft; scene?: Scene }) {
+export function SceneForm({ draft, scene, refresh }: { draft: Draft; scene?: Scene; refresh: () => Promise<void> }) {
   const [id] = useState(() => scene?.id ?? crypto.randomUUID());
   const original = draft.members.filter(m => m.sceneId === id);
   const [selected, setSelected] = useState(() => new Set(original.map(m => m.characterId)));
@@ -13,7 +13,7 @@ export function SceneForm({ draft, scene }: { draft: Draft; scene?: Scene }) {
     () => Object.fromEntries(original.map(m => [m.characterId, { hint: m.hint, body: m.body }])));
   const [filter, setFilter] = useState('');
   const visible = draft.people.filter(p => p.number.includes(filter.trim()));
-  const base = partyPath;
+  const path = partyPath + '/scenes';
   function toggle(personId: string) {
     const next = new Set(selected);
     if (next.has(personId)) next.delete(personId);
@@ -24,13 +24,14 @@ export function SceneForm({ draft, scene }: { draft: Draft; scene?: Scene }) {
     setFragments(current => ({ ...current, [personId]: { ...(current[personId] ?? { hint: '', body: '' }), [key]: value } }));
   }
   return <>
-    <Back path={base}>К партии</Back>
+    <Back path={path}>К сценам</Back>
     <h1>{scene ? 'Редактор сцены' : 'Новая сцена'}</h1>
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить сцену" save={async data => {
       if (!selected.size) throw new Error('Выберите хотя бы одного участника.');
       const members = Array.from(selected, characterId => ({ characterId, removeImage: data.has('remove-image-' + characterId), ...(fragments[characterId] ?? { hint: '', body: '' }) }));
       await saveMedia(masterPartyApi + '/scenes', { id, name: data.get('name'), version: scene?.version ?? 0, members }, data);
-      go(base);
+      await refresh();
+      go(path);
     }}>
       <Field label="Название сцены" name="name" defaultValue={scene?.name} required maxLength={256} />
       <fieldset className="participants">

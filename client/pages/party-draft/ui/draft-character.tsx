@@ -8,7 +8,7 @@ export function DraftCharacter({ draft, person }: { draft: Draft; person: Charac
   const path = base + '/characters/' + person.id;
   const assigned = draft.members.filter(m => m.characterId === person.id);
   return <>
-    <Back path={base}>К партии</Back>
+    <Back path={base + '/characters'}>К игрокам</Back>
     <h1>Персонаж № {person.number}</h1>
     <p className="subtitle">{[person.trait1, person.trait2].filter(Boolean).join(' · ') || 'Черты пока не указаны'}</p>
     <ActionLink href={'#' + path + '/edit'}>Изменить карточку</ActionLink>

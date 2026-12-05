@@ -4,16 +4,17 @@ import { PlayerCode } from '../../../features/reveal-player-code';
 import { partyPath } from '../../../shared/navigation';
 import { Back, Row } from '../../../shared/ui';
 
-export function RunningCharacter({ run, person, entries, entry }: {
-  run: number; person: Character; entries: EditableEntry[]; entry?: EditableEntry;
+export function RunningCharacter({ run, person, entries, entry, refresh }: {
+  run: number; person: Character; entries: EditableEntry[]; entry?: EditableEntry; refresh: () => Promise<void>;
 }) {
   if (entry) {
-    return <MemoryEditor run={run} key={entry.source + '/' + entry.id} entry={entry} characterId={person.id} />;
+    return <MemoryEditor run={run} key={entry.source + '/' + entry.id}
+      entry={entry} characterId={person.id} refresh={refresh} />;
   }
   const base = partyPath;
   const path = base + '/characters/' + person.id;
   return <>
-    <Back path={base}>К партии</Back>
+    <Back path={base + '/characters'}>К игрокам</Back>
     <h1>Персонаж № {person.number}</h1>
     <p className="subtitle">{person.trait1} · {person.trait2}</p>
     <PlayerCode key={person.id} person={person} />

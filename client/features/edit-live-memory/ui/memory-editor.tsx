@@ -3,8 +3,8 @@ import { Availability, masterPartyApi, masterRequest, type EditableEntry } from 
 import { go, partyPath } from '../../../shared/navigation';
 import { Area, Back, Message, SubmitForm } from '../../../shared/ui';
 
-export function MemoryEditor({ run, entry, characterId }: {
-  run: number; entry: EditableEntry; characterId: string;
+export function MemoryEditor({ run, entry, characterId, refresh }: {
+  run: number; entry: EditableEntry; characterId: string; refresh: () => Promise<void>;
 }) {
   const path = partyPath + '/characters/' + characterId;
   const url = masterPartyApi + '/characters/' + characterId + '/entries/' + entry.source + '/' + entry.id;
@@ -18,6 +18,7 @@ export function MemoryEditor({ run, entry, characterId }: {
     </Message>}
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить воспоминание" save={async data => {
       await masterRequest(url, { ...Object.fromEntries(data), version: original.version, run });
+      await refresh();
       go(path);
     }}>
       <Area label="Подсказка" name="hint" defaultValue={original.hint} />

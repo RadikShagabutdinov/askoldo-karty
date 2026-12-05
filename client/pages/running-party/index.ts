@@ -1,2 +1,2 @@
-export { RunningPartyPage } from './ui/running-party-page';
+export { RunningScenes } from './ui/running-scenes';
 export { RunningCharacter } from './ui/running-character';

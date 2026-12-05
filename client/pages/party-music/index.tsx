@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { masterPartyApi, type Draft } from '../../entities/game';
 import { OpenMemory } from '../../features/open-memory';
 import { partyPath } from '../../shared/navigation';
-import { ActionLink, Back, Disclosure, Field, ListItem } from '../../shared/ui';
+import { ActionLink, Disclosure, Field, ListItem } from '../../shared/ui';
 
 export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
   const [query, setQuery] = useState('');
@@ -18,8 +18,6 @@ export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Pr
   const needle = query.trim().toLocaleLowerCase('ru');
   const visible = rows.filter(({ person, song }) => person.number.includes(needle) || song?.name.toLocaleLowerCase('ru').includes(needle));
   return <>
-    <Back path={base}>К партии</Back>
-    <h1>Музыка партии</h1>
     <p className="subtitle">Готово файлов · {ready} из {rows.length}</p>
     {missing.length > 0 && <Disclosure label={'Каких файлов не хватает · ' + missing.length}>
       <ul>{missing.map(({ person, slot, trait, song }) => <li key={person.id + slot}>№ {person.number} · {trait}{song && ' · ' + song.name}</li>)}</ul>

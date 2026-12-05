@@ -9,11 +9,11 @@ type DraftEdit =
   | { kind: 'scene'; scene?: Scene }
   | { kind: 'missing' };
 
-export function DraftEditor({ draft, edit }: { draft: Draft; edit: DraftEdit }) {
+export function DraftEditor({ draft, edit, refresh }: { draft: Draft; edit: DraftEdit; refresh: () => Promise<void> }) {
   switch (edit.kind) {
-    case 'character': return <CharacterForm person={edit.person} />;
-    case 'memory': return <MemoryForm person={edit.person} memory={edit.memory} slot={edit.slot} />;
-    case 'scene': return <SceneForm draft={draft} scene={edit.scene} />;
+    case 'character': return <CharacterForm person={edit.person} refresh={refresh} />;
+    case 'memory': return <MemoryForm person={edit.person} memory={edit.memory} slot={edit.slot} refresh={refresh} />;
+    case 'scene': return <SceneForm draft={draft} scene={edit.scene} refresh={refresh} />;
     case 'missing': return <><Back path={partyPath}>К партии</Back><h1>Запись не найдена</h1></>;
   }
 }

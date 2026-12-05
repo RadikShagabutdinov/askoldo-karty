@@ -5,7 +5,9 @@ import { Area, Back, Field, NativeSelectOption, SelectField, SubmitForm } from '
 import { ImageField } from './image-field';
 import { saveMedia } from './save-media';
 
-export function MemoryForm({ person, memory, slot }: { person: Character; memory?: Memory; slot?: 1 | 2 }) {
+export function MemoryForm({ person, memory, slot, refresh }: {
+  person: Character; memory?: Memory; slot?: 1 | 2; refresh: () => Promise<void>;
+}) {
   const [id] = useState(() => memory?.id ?? crypto.randomUUID());
   const [kind, setKind] = useState(memory?.kind ?? (slot ? 'music' : 'free'));
   const path = partyPath + (slot ? '/music' : '/characters/' + person.id);
@@ -19,6 +21,7 @@ export function MemoryForm({ person, memory, slot }: { person: Character; memory
         itemNumber: data.get('itemNumber'), pin: data.get('pin') ?? '', trackUrl: data.get('trackUrl') ?? '',
         traitSlot: slot ?? Number(data.get('traitSlot')), removeImage: data.has('remove-image')
       }, data);
+      await refresh();
       go(path);
     }}>
       <Field label={kind === 'music' ? 'Название трека' : 'Название'} name="name" defaultValue={memory?.name} required maxLength={256} />
