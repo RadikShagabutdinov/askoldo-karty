@@ -8,7 +8,7 @@ export function PlayerLoginPage({ refresh }: { refresh: () => Promise<void> }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [returnFocus, setReturnFocus] = useState<string | null>(null);
 
-  if (selected !== null) return <div className="game-panel game-panel-compact">
+  if (selected !== null) return <div className="game-panel game-panel-compact glass-surface">
     <h1>Персонаж № {selected}</h1>
     <SubmitForm label="Войти" pendingLabel="Входим…" secondaryAction={{ label: 'Выбрать другого персонажа', onClick: () => {
       setReturnFocus(selected);
@@ -32,7 +32,7 @@ export function PlayerLoginPage({ refresh }: { refresh: () => Promise<void> }) {
         <Button variant="secondary" onClick={reloadNumbers}>Обновить</Button>
       </> : <ul className="memory-grid" role="list">
         {numbers.map(number => <li key={number}>
-          <button type="button" className="memory-tile character-choice" autoFocus={number === returnFocus}
+          <button type="button" className="memory-tile character-choice glass-surface" autoFocus={number === returnFocus}
             onClick={() => setSelected(number)}>№ {number}</button>
         </li>)}
       </ul>}

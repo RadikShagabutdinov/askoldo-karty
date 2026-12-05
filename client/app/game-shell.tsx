@@ -21,7 +21,7 @@ export function GameShell({ children, logout, leaving, back, map = false, compac
       {back}
       <GameExit logout={logout} leaving={leaving} />
     </header>}
-    <main className={map ? 'game-map' : compact ? 'game-panel game-panel-compact' : 'game-panel'}>
+    <main className={map ? 'game-map' : compact ? 'glass-surface game-panel game-panel-compact' : 'glass-surface game-panel'}>
       {children}
     </main>
   </div>;

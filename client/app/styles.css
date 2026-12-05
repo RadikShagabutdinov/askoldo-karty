@@ -40,6 +40,8 @@
   --surface: #101e30;
   --input-surface: #0a1322;
   --error: #ffc9cb;
+  --glass-tint: #14243840;
+  --glass-blur: 2px;
   --glass-edge: #c1dcf04f;
   --glass-highlight: #e2f2ff38;
   --glass-shadow: 0 10px 24px #02081242;
@@ -145,8 +147,6 @@ section > h2 + .game-button { margin-block: .7rem; }
 .game-toolbar, .game-shell > main { width: min(100%, var(--shell-width)); margin-inline: auto; }
 .game-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .game-panel {
-  --glass-solid: var(--surface);
-  --glass-tint: #0b1728ed;
   margin-top: clamp(1rem, 4svh, 2rem);
   padding: clamp(1.125rem, 5vw, 1.75rem);
   border-radius: 1rem;
@@ -154,8 +154,6 @@ section > h2 + .game-button { margin-block: .7rem; }
 .game-panel-compact { margin-top: clamp(1.375rem, 6svh, 3.75rem); }
 .game-panel:first-child { margin-top: clamp(3.25rem, 14svh, 8rem); }
 .game-toolbar .game-button {
-  --glass-solid: var(--tile);
-  --glass-tint: #0d1b30a6;
   min-height: 44px;
   margin: 0;
   padding: .5rem .8rem;
@@ -168,16 +166,15 @@ section > h2 + .game-button { margin-block: .7rem; }
 
 /* The cabinet scrolls over its own viewport-sized background. */
 .cabinet-shell {
-  --cabinet-glass: #101e30b8;
-  --cabinet-bar: #101e30e8;
+  --cabinet-background: linear-gradient(180deg, #090f1b30, #090f1b14 45%, #090f1ba8),
+    url("./severnaya-laboratoriya.webp") center 62% / cover;
   padding-block-start: 0;
 }
 .cabinet-shell::before {
   position: fixed;
   inset: 0;
   height: auto;
-  background: linear-gradient(180deg, #090f1b30, #090f1b14 45%, #090f1ba8),
-    url("./severnaya-laboratoriya.webp") center 62% / cover;
+  background: var(--cabinet-background);
 }
 html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-top)); }
 .cabinet-header {
@@ -186,12 +183,25 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   top: 0;
   width: min(100%, var(--shell-width));
   margin-inline: auto;
-  padding: calc(.625rem + env(safe-area-inset-top)) .625rem .375rem;
-  border: 1px solid var(--glass-edge);
-  border-top: 0;
   border-radius: 0 0 1rem 1rem;
-  background: var(--cabinet-bar);
-  backdrop-filter: blur(10px);
+}
+/* Keep the photo behind the sticky controls as list rows scroll past. */
+.cabinet-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--cabinet-background);
+  background-color: var(--bg);
+  background-attachment: fixed;
+}
+.cabinet-navigation {
+  position: relative;
+  padding: calc(.625rem + env(safe-area-inset-top)) .625rem .375rem;
+  border-radius: inherit;
+}
+.cabinet-navigation.glass-surface {
+  border-top: 0;
 }
 .cabinet-status {
   display: flex;
@@ -231,10 +241,7 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .cabinet-main { margin-top: .7rem; }
 .cabinet-actions, .cabinet-content, .cabinet-feedback {
   padding: clamp(.75rem, 3.5vw, 1.125rem);
-  border: 1px solid var(--glass-edge);
   border-radius: 1rem;
-  background: var(--cabinet-glass);
-  backdrop-filter: blur(5px);
 }
 .cabinet-actions {
   display: flex;
@@ -251,7 +258,6 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .cabinet-actions .cabinet-run-action > button { padding: .5rem .6rem; }
 .cabinet-run-action { min-width: 0; }
 .cabinet-feedback { margin-bottom: .7rem; }
-.cabinet-content[data-detail="true"] { background: var(--surface); backdrop-filter: none; }
 .cabinet-content > :first-child:not(.back) { margin-top: 0; }
 .cabinet-content > :last-child { margin-bottom: 0; }
 .cabinet-content .rows > :last-child { border-bottom: 0; }
@@ -283,8 +289,6 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .character-picker h1 { text-wrap: balance; text-shadow: 0 2px 8px var(--bg); }
 .memory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .625rem; margin: .875rem 0 0; padding: 0; list-style: none; }
 .memory-tile {
-  --glass-solid: var(--tile);
-  --glass-tint: #2139529e;
   position: relative;
   display: grid;
   place-content: center;
@@ -298,36 +302,31 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   font: 600 .8125rem/1.45 var(--font-game);
   text-align: center;
   text-decoration: none;
+  text-shadow: 0 1px 3px var(--bg);
   overflow-wrap: anywhere;
 }
 .memory-tile[data-locked="true"] {
-  --glass-solid: #252e3b;
-  --glass-tint: #262e3bea;
-  --glass-edge: #c1d1e233;
-  color: #c0cbd9;
+  color: var(--soft);
 }
 .character-choice {
-  --glass-tint: #14243840;
-  --glass-blur: 2px;
   width: 100%;
   min-height: 3.5rem;
   font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 3px var(--bg);
   cursor: pointer;
 }
 .memory-type-icon { width: 1.4rem; height: 1.4rem; stroke-width: 1.65; }
 .memory-lock { position: absolute; inset: .45rem .45rem auto auto; width: .8rem; height: .8rem; stroke-width: 1.65; }
-.game-panel, .game-toolbar .game-button, .memory-tile {
+.glass-surface, .game-toolbar .game-button {
   border: 1px solid var(--glass-edge);
-  background: var(--glass-solid);
+  background: var(--surface);
   box-shadow: inset 0 1px var(--glass-highlight), var(--glass-shadow);
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .game-panel, .game-toolbar .game-button, .memory-tile {
+  .glass-surface, .game-toolbar .game-button {
     background: linear-gradient(145deg, #c3e4ff19, transparent 57%), var(--glass-tint);
-    -webkit-backdrop-filter: blur(var(--glass-blur, 13px));
-    backdrop-filter: blur(var(--glass-blur, 13px));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
   }
 }
 @media (hover: hover) {
@@ -341,7 +340,7 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .memory-status[data-locked="true"] { color: var(--soft); }
 .memory-status svg { width: 1rem; height: 1rem; stroke-width: 1.65; }
 .memory-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
-.memory-body { display: block; padding: 1rem; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); box-shadow: none; }
+.memory-body { display: block; padding: 1rem; border: 1px solid var(--glass-edge); border-radius: var(--radius); background: transparent; box-shadow: none; }
 .connection { margin-block: 1rem; }
 @media (max-height: 540px) {
   .game-panel-compact:not(:first-child) { margin-top: .875rem; padding-block: .875rem; }
@@ -349,15 +348,13 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .game-button[data-variant="default"] { background: var(--action); box-shadow: none; }
-  .game-panel, .game-toolbar .game-button, .memory-tile {
-    background: var(--glass-solid);
+  .glass-surface, .game-toolbar .game-button {
+    background: var(--surface);
     border-color: var(--soft);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .game-shell::before { display: none; }
-  .cabinet-shell { --cabinet-glass: var(--surface); --cabinet-bar: var(--surface); }
-  .cabinet-header, .cabinet-actions, .cabinet-content, .cabinet-feedback { backdrop-filter: none; }
+  .game-shell::before, .cabinet-header::before { display: none; }
   .character-number { color: var(--ink); }
 }
 
@@ -365,11 +362,8 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .reset-dialog {
   width: min(calc(100% - 2rem), 27rem); max-height: calc(100% - 2rem); overflow-y: auto; gap: 0;
   padding: clamp(1.25rem, 5vw, 2rem);
-  border: 1px solid var(--edge);
   border-radius: 1rem;
-  background: var(--bg);
   color: var(--ink);
-  box-shadow: 0 18px 48px #03152280;
 }
 [data-slot="alert-dialog-overlay"] { background: #031522b3; }
 .reset-description { font: inherit; }

@@ -35,7 +35,7 @@ export function ResetParty({ run, refresh }: {
     setOpen(next);
   }}>
     <AlertDialogTrigger asChild><Button variant="secondary">Сбросить прогресс</Button></AlertDialogTrigger>
-    <AlertDialogContent className="reset-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}>
+    <AlertDialogContent className="reset-dialog glass-surface" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}>
       <AlertDialogTitle>Сбросить прогресс?</AlertDialogTitle>
       <AlertDialogDescription asChild>
         <div className="reset-description">

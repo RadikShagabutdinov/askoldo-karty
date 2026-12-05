@@ -30,7 +30,7 @@ export function PlayerCardPage({ card }: { card: Extract<Card, { status: 'starte
         const { label, Icon } = memoryTypes[item.kind];
         const shortTitle = item.kind === 'item' ? '№ ' + item.itemNumber : label + ' ' + ++counts[item.kind];
         return <li key={key}>
-          <Item className="memory-tile" data-locked={!available} asChild>
+          <Item className="memory-tile glass-surface" data-locked={!available} asChild>
             <a id={'memory-' + key} href={'#entry/' + key}>
               <Icon className="memory-type-icon" aria-hidden="true" />
               <span>{shortTitle}</span>

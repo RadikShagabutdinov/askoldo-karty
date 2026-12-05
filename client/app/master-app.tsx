@@ -50,22 +50,24 @@ function Cabinet({ route, logout, leaving, notice }: {
   return <Tabs.Root className="game-shell cabinet-shell" value={activeTab}
     activationMode="manual" onValueChange={tab => go(partyPath + '/' + tab)}>
     <header className="cabinet-header">
-      <div className="game-toolbar">
-        <PartyStatus draft={draft} />
-        <GameExit logout={logout} leaving={leaving} />
+      <div className="cabinet-navigation glass-surface">
+        <div className="game-toolbar">
+          <PartyStatus draft={draft} />
+          <GameExit logout={logout} leaving={leaving} />
+        </div>
+        {draft && <Tabs.List className="cabinet-tabs" aria-label="Разделы кабинета">
+          {tabs.map(tab => <Tabs.Trigger key={tab.id} value={tab.id}>{tab.label}</Tabs.Trigger>)}
+        </Tabs.List>}
       </div>
-      {draft && <Tabs.List className="cabinet-tabs" aria-label="Разделы кабинета">
-        {tabs.map(tab => <Tabs.Trigger key={tab.id} value={tab.id}>{tab.label}</Tabs.Trigger>)}
-      </Tabs.List>}
     </header>
     <main className="cabinet-main">
-      {notice && <Message className="cabinet-feedback">{notice}</Message>}
-      {error && <div className="cabinet-feedback"><ConnectionMessage message={error} retry={refresh}>
+      {notice && <Message className="cabinet-feedback glass-surface">{notice}</Message>}
+      {error && <div className="cabinet-feedback glass-surface"><ConnectionMessage message={error} retry={refresh}>
         {!draft && route.legacyId && <Back path="/">К партии</Back>}
       </ConnectionMessage></div>}
-      {!draft && !error && <p role="status" className="cabinet-feedback">Загружаем…</p>}
+      {!draft && !error && <p role="status" className="cabinet-feedback glass-surface">Загружаем…</p>}
       {draft && <>
-        {!isDetail && <div className="cabinet-actions">
+        {!isDetail && <div className="cabinet-actions glass-surface">
           <PlayerLink />
           <div className="cabinet-run-action">
             {draft.startedAt ? <ResetParty key={draft.run} run={draft.run} refresh={refresh} />
@@ -73,7 +75,7 @@ function Cabinet({ route, logout, leaving, notice }: {
           </div>
         </div>}
         {tabs.map(tab => <Tabs.Content key={tab.id} value={tab.id}
-          className="cabinet-content" data-detail={isDetail}>
+          className="cabinet-content glass-surface">
           {tab.id === activeTab && <MasterParty key={[draft.run, ...segments].join('/')}
             draft={draft} segments={segments} refresh={refresh} />}
         </Tabs.Content>)}
