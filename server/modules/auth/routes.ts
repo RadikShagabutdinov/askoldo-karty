@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { PartyContext } from '../../shared/http/party-context';
 import { hasMasterSession, loginMaster, logoutMaster } from './master-session';
-import { loginPlayer, logoutPlayer } from './player-session';
+import { listLoginNumbers, loginPlayer, logoutPlayer } from './player-session';
 import { isSessionToken, masterSessionName, playerSessionName, sessionOptions, sessionSeconds } from './session';
 
 export const requireMaster: MiddlewareHandler = async (c, next) => {
@@ -33,6 +33,7 @@ export const masterAuthRoutes = new Hono()
   });
 
 export const playerAuthRoutes = new Hono<PartyContext>()
+  .get('/characters', async c => c.json(await listLoginNumbers(c.get('partyId'))))
   .post('/login', bodyLimit({ maxSize: 4096 }), async c => {
     const body = await c.req.json().catch(() => null);
     if (typeof body?.number !== 'string' || !/^\d{1,32}$/.test(body.number) ||

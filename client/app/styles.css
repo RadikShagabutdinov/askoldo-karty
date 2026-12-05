@@ -279,6 +279,8 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   text-shadow: 0 2px 8px #070d18, 0 1px 3px #070d18;
 }
 .player-memories { margin-top: 0; }
+.character-picker { padding-top: clamp(1.25rem, 4svh, 2.5rem); }
+.character-picker h1 { text-wrap: balance; text-shadow: 0 2px 8px var(--bg); }
 .memory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .625rem; margin: .875rem 0 0; padding: 0; list-style: none; }
 .memory-tile {
   --glass-solid: var(--tile);
@@ -304,6 +306,16 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   --glass-edge: #c1d1e233;
   color: #c0cbd9;
 }
+.character-choice {
+  --glass-tint: #14243840;
+  --glass-blur: 2px;
+  width: 100%;
+  min-height: 3.5rem;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px var(--bg);
+  cursor: pointer;
+}
 .memory-type-icon { width: 1.4rem; height: 1.4rem; stroke-width: 1.65; }
 .memory-lock { position: absolute; inset: .45rem .45rem auto auto; width: .8rem; height: .8rem; stroke-width: 1.65; }
 .game-panel, .game-toolbar .game-button, .memory-tile {
@@ -314,8 +326,8 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .game-panel, .game-toolbar .game-button, .memory-tile {
     background: linear-gradient(145deg, #c3e4ff19, transparent 57%), var(--glass-tint);
-    -webkit-backdrop-filter: blur(13px);
-    backdrop-filter: blur(13px);
+    -webkit-backdrop-filter: blur(var(--glass-blur, 13px));
+    backdrop-filter: blur(var(--glass-blur, 13px));
   }
 }
 @media (hover: hover) {

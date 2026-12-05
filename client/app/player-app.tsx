@@ -41,7 +41,7 @@ export function PlayerApp({ hash, clearHash }: {
     previousEntry.current = activeEntry;
   }, [activeEntry, started]);
 
-  return <GameShell logout={card ? logout : undefined} leaving={leaving} map={started && !entry} compact
+  return <GameShell logout={card ? logout : undefined} leaving={leaving} map={card === null || (started && !entry)} compact
     back={entry && <Back path="map">К карте</Back>}>
     {(error || notice) && <ConnectionMessage message={notice || error} retry={notice ? logout : refresh} />}
     {card === undefined && !error && <p role="status">Открываем партию…</p>}

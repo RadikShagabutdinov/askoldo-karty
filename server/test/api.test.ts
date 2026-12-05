@@ -89,6 +89,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal(initialParty.name, 'тест2');
     assert.equal(initialParty.started_at, null);
     const { json: initial } = await request(draft, 200, undefined, masterCookie);
+    assert.deepEqual((await request(player + '/characters', 200)).json, []);
     assert.equal(initial.name, 'тест2');
     assert.equal(initial.id, undefined);
     const legacy = await app.request(legacyMaster + party, { headers: { Cookie: masterCookie } });
@@ -115,9 +116,12 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual((await request(draft + '/start', 409, { run: 1 }, masterCookie)).json.incomplete,
       [{ number: '7', fields: ['вторая черта'] }]);
     await request(draft + '/characters', 200, { ...baseCharacter, version: 1, trait2: 'Терпение', code: '' }, masterCookie);
-    for (const [id, number] of [[secondMember, '8'], [unassigned, '9']]) {
-      await request(draft + '/characters', 200, { ...baseCharacter, id, number, trait2: 'Смелость' }, masterCookie);
-    }
+    const incomplete = { ...baseCharacter, id: unassigned, number: '18', trait2: 'Смелость', code: '' };
+    await request(draft + '/characters', 200, incomplete, masterCookie);
+    await request(draft + '/characters', 200, { ...baseCharacter, id: secondMember, number: '8', trait2: 'Смелость' }, masterCookie);
+    assert.deepEqual((await request(player + '/characters', 200)).json, ['7', '8']);
+    await request(draft + '/characters', 200, { ...incomplete, version: 1, code: playerCode }, masterCookie);
+    assert.deepEqual((await request(player + '/characters', 200)).json, ['7', '8', '18']);
     assert.deepEqual((await request(draft + '/characters/' + person + '/code', 200, undefined, masterCookie)).json, { code: playerCode });
     await request(draft + '/characters/' + other + '/code', 404, undefined, masterCookie);
     const memories = draft + '/characters/' + person + '/memories';
@@ -184,7 +188,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
       return json.entries.filter((entry: { kind: string }) => entry.kind === 'scene');
     }
     const secondCookie = await playerSession('8');
-    const unassignedCookie = await playerSession('9');
+    const unassignedCookie = await playerSession('18');
     await request(openScene, 401, { run: 1 });
     await request(openScene, 401, { run: 1 }, playerCookie);
     await request(sceneOpenPath(randomUUID()), 404, { run: 1 }, masterCookie);

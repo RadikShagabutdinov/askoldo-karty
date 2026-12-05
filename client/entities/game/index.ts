@@ -4,5 +4,5 @@ export { characterEntries, type Card, type Draft, type Party, type Scene } from 
 export { Availability } from './ui/availability';
 export { PinField } from './ui/pin-field';
 export { masterPartyApi, masterRequest, masterSessionEnded } from './api/master';
-export { loadPlayerCard, loginPlayer, logoutPlayer, openItem, playerApi, PlayerConnectionError } from './api/player';
+export { loadLoginNumbers, loadPlayerCard, loginPlayer, logoutPlayer, openItem, playerApi, PlayerConnectionError } from './api/player';
 export { MemoryImage } from './ui/memory-image';

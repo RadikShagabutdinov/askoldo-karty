@@ -13,7 +13,7 @@ async function playerRequest<T>(path: string, body?: Record<string, unknown>): P
     throw new PlayerConnectionError('Не удалось связаться с сервером. Проверьте соединение.');
   }
   if (response.status === 204) return undefined as T;
-  if (response.status === 401 && body === undefined) return null as T;
+  if (response.status === 401 && path === playerApi + '/card') return null as T;
   const data = await response.json().catch(() => null);
   if (response.status >= 500 || !data) {
     throw new PlayerConnectionError(data?.error ?? 'Не удалось получить ответ сервера.');
@@ -24,6 +24,10 @@ async function playerRequest<T>(path: string, body?: Record<string, unknown>): P
 
 export function loadPlayerCard() {
   return playerRequest<Card | null>(playerApi + '/card');
+}
+
+export function loadLoginNumbers() {
+  return playerRequest<string[]>(playerApi + '/characters');
 }
 
 export function loginPlayer(credentials: Record<string, unknown>) {

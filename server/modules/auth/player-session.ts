@@ -1,10 +1,17 @@
-import { and, eq, gt, lte, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, lte, sql } from 'drizzle-orm';
 import { verifyCode } from '../../shared/codes';
 import { characters, db, parties, playerAttempts, playerSessions, type Transaction } from '../../shared/db';
 import { ApiError } from '../../shared/http';
 import { createToken, isSessionToken, sessionSeconds, tokenHash } from './session';
 
 const dummyCodeHash = 'scrypt-v1$' + '0'.repeat(32) + '$' + '0'.repeat(128);
+
+export async function listLoginNumbers(partyId: string) {
+  const rows = await db.select({ number: characters.number }).from(characters)
+    .where(and(eq(characters.partyId, partyId), isNotNull(characters.codeHash)))
+    .orderBy(sql`length(${characters.number})`, characters.number);
+  return rows.map(row => row.number);
+}
 
 export async function loginPlayer(partyId: string, rawNumber: string, code: string) {
   const number = rawNumber.replace(/^0+(?=\d)/, '');

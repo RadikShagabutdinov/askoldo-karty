@@ -1,17 +1,42 @@
-import { loginPlayer } from '../../../entities/game';
-import { Field, SubmitForm } from '../../../shared/ui';
+import { useState } from 'react';
+import { loadLoginNumbers, loginPlayer } from '../../../entities/game';
+import { useRefresh } from '../../../shared/lib';
+import { Button, ConnectionMessage, Field, SubmitForm } from '../../../shared/ui';
 
 export function PlayerLoginPage({ refresh }: { refresh: () => Promise<void> }) {
-  return <>
-    <h1>Вход в партию</h1>
-    <SubmitForm label="Войти" pendingLabel="Входим…" save={async data => {
-      await loginPlayer({ number: data.get('number'), code: data.get('code') });
+  const { value: numbers, error, refresh: reloadNumbers } = useRefresh(loadLoginNumbers, false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [returnFocus, setReturnFocus] = useState<string | null>(null);
+
+  if (selected !== null) return <div className="game-panel game-panel-compact">
+    <h1>Персонаж № {selected}</h1>
+    <SubmitForm label="Войти" pendingLabel="Входим…" secondaryAction={{ label: 'Выбрать другого персонажа', onClick: () => {
+      setReturnFocus(selected);
+      setSelected(null);
+      void reloadNumbers();
+    } }} save={async data => {
+      await loginPlayer({ number: selected, code: data.get('code') });
       await refresh();
     }}>
-      <Field label="Номер персонажа" name="number" inputMode="numeric" pattern="[0-9]+" maxLength={32} autoComplete="username" required />
-      <Field label="Секретный код" name="code" type="password" maxLength={256} autoComplete="current-password" required />
+      <input type="hidden" name="number" value={selected} autoComplete="username" />
+      <Field autoFocus label="Секретный код" name="code" type="password" maxLength={256} autoComplete="current-password" required />
     </SubmitForm>
-  </>;
+  </div>;
+
+  return <div className="character-picker">
+    <h1>Выберите своего персонажа</h1>
+    {error ? <ConnectionMessage message={error} retry={reloadNumbers} />
+      : !numbers ? <p role="status">Загружаем персонажей…</p>
+      : numbers.length === 0 ? <>
+        <p role="status">Пока нет персонажей для входа</p>
+        <Button variant="secondary" onClick={reloadNumbers}>Обновить</Button>
+      </> : <ul className="memory-grid" role="list">
+        {numbers.map(number => <li key={number}>
+          <button type="button" className="memory-tile character-choice" autoFocus={number === returnFocus}
+            onClick={() => setSelected(number)}>№ {number}</button>
+        </li>)}
+      </ul>}
+  </div>;
 }
 
 export function PlayerWaitingPage() {
