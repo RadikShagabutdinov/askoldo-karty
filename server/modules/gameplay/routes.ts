@@ -9,7 +9,7 @@ import { missing } from '../party-preparation';
 import { editEntry } from './edit-entry';
 import { openItem } from './open-item';
 import { openMusic } from './open-music';
-import { openScene } from './open-scene';
+import { readSceneVersion, setSceneOpen } from './set-scene-open';
 import { readCard } from './read-card';
 import { readRun } from './party-run';
 import { resetParty } from './reset-party';
@@ -29,8 +29,12 @@ export const masterGameplayRoutes = new Hono<PartyContext>()
     return c.json(await resetParty(c.get('partyId'), run));
   })
   .post('/scenes/:scene/open', async c => {
-    const run = readRun((await form(c)).run);
-    return c.json(await openScene(c.get('partyId'), uuid(c.req.param('scene')), run));
+    const { run, version } = await form(c);
+    return c.json(await setSceneOpen(c.get('partyId'), uuid(c.req.param('scene')), readRun(run), readSceneVersion(version), true));
+  })
+  .post('/scenes/:scene/close', async c => {
+    const { run, version } = await form(c);
+    return c.json(await setSceneOpen(c.get('partyId'), uuid(c.req.param('scene')), readRun(run), readSceneVersion(version), false));
   })
   .post('/characters/:character/entries/:kind/:entry', async c => {
     const partyId = c.get('partyId');

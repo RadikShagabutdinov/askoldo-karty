@@ -34,6 +34,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   const open = player + '/memories/' + item + '/open';
   const sceneOpenPath = (sceneId: string) => draft + '/scenes/' + sceneId + '/open';
   const openScene = sceneOpenPath(scene);
+  const closeScene = draft + '/scenes/' + scene + '/close';
   const closedSceneEntry = { id: scene, kind: 'scene', name: 'У окна', hint: 'Вспомните окно', itemNumber: null };
   const secondSceneEntry = { ...closedSceneEntry, hint: 'Вспомните разговор' };
   const masterCode = 'test-master-code';
@@ -137,7 +138,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal(json.people[0].hasCode, true);
     assert.equal(json.members.find((member: { characterId: string }) => member.characterId === person).body, 'Личный фрагмент');
     assert.equal(json.scenes[0].openedAt, null);
-    await request(openScene, 409, { run: 1 }, masterCookie);
+    await request(openScene, 409, { run: 1, version: 1 }, masterCookie);
+    await request(closeScene, 409, { run: 1, version: 1 }, masterCookie);
     assert.doesNotMatch(JSON.stringify(json), /partyId|codeHash|codeBox|pinHash|pinAttempts|pinWindowStart/);
   });
 
@@ -185,7 +187,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     ] });
   });
 
-  await t.test('Открытие сцены для назначенных персонажей и повтор запроса', async () => {
+  await t.test('Открытие сцены, отмена и повтор запросов', async () => {
     async function playerSession(number: string) {
       return session((await request(player + '/login', 204, { number, code: playerCode })).response, '__Host-askoldo_player');
     }
@@ -195,25 +197,49 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     }
     const secondCookie = await playerSession('8');
     const unassignedCookie = await playerSession('18');
-    await request(openScene, 401, { run: 1 });
-    await request(openScene, 401, { run: 1 }, playerCookie);
-    await request(sceneOpenPath(randomUUID()), 404, { run: 1 }, masterCookie);
+    const opening = { run: 1, version: 1 };
+    const closing = { run: 1, version: 2 };
+    await request(openScene, 401, opening);
+    await request(openScene, 401, opening, playerCookie);
+    await request(closeScene, 401, closing, playerCookie);
+    assert.match((await request(openScene, 400, { run: 1 }, masterCookie)).json.error, /Обновите страницу/);
+    await request(closeScene, 400, { run: 1, version: '2' }, masterCookie);
+    await request(sceneOpenPath(randomUUID()), 404, opening, masterCookie);
     assert.deepEqual(await scenesOnCard(playerCookie), [closedSceneEntry]);
     assert.deepEqual(await scenesOnCard(secondCookie), [secondSceneEntry]);
     assert.deepEqual(await scenesOnCard(unassignedCookie), []);
 
     const [first, concurrent] = await Promise.all([
-      request(openScene, 200, { run: 1 }, masterCookie), request(openScene, 200, { run: 1 }, masterCookie)
+      request(openScene, 200, opening, masterCookie), request(openScene, 200, opening, masterCookie)
     ]);
     const { openedAt } = first.json;
     assert.ok(Number.isFinite(Date.parse(openedAt)));
     assert.deepEqual(first.json, { openedAt });
     assert.deepEqual(concurrent.json, first.json);
-    assert.deepEqual((await request(openScene, 200, { run: 1 }, masterCookie)).json, first.json);
+    assert.deepEqual((await request(openScene, 200, opening, masterCookie)).json, first.json);
     assert.equal((await request(draft, 200, undefined, masterCookie)).json.scenes[0].openedAt, openedAt);
     assert.deepEqual(await scenesOnCard(playerCookie), [{ ...closedSceneEntry, body: 'Личный фрагмент' }]);
     assert.deepEqual(await scenesOnCard(secondCookie), [{ ...secondSceneEntry, body: 'Второй личный фрагмент' }]);
     assert.deepEqual(await scenesOnCard(unassignedCookie), []);
+
+    const closures = await Promise.all([
+      request(closeScene, 200, closing, masterCookie), request(closeScene, 200, closing, masterCookie)
+    ]);
+    for (const result of closures) assert.deepEqual(result.json, { openedAt: null });
+    await request(openScene, 409, opening, masterCookie);
+    assert.deepEqual(await scenesOnCard(playerCookie), [closedSceneEntry]);
+    assert.deepEqual(await scenesOnCard(secondCookie), [secondSceneEntry]);
+    assert.deepEqual(await scenesOnCard(unassignedCookie), []);
+
+    const reopening = { run: 1, version: 3 };
+    const reopened = (await request(openScene, 200, reopening, masterCookie)).json;
+    assert.notEqual(reopened.openedAt, openedAt);
+    assert.deepEqual((await request(openScene, 200, reopening, masterCookie)).json, reopened);
+    await request(closeScene, 409, closing, masterCookie);
+    const current = (await request(draft, 200, undefined, masterCookie)).json.scenes[0];
+    assert.equal(current.version, 4);
+    assert.equal(current.openedAt, reopened.openedAt);
+    assert.deepEqual(await scenesOnCard(playerCookie), [{ ...closedSceneEntry, body: 'Личный фрагмент' }]);
   });
 
   await t.test('Неверные PIN, лимит и повтор открытия', async () => {

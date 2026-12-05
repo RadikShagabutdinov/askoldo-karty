@@ -1,9 +1,6 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { masterPartyApi, masterRequest } from '../../../entities/game';
-import {
-  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
-  Button, Message
-} from '../../../shared/ui';
+import { AlertDialog, ConfirmationContent } from '../../../shared/ui';
 
 export function ResetParty({ run, refresh, open, onOpenChange, restoreFocus }: {
   run: number;
@@ -14,11 +11,9 @@ export function ResetParty({ run, refresh, open, onOpenChange, restoreFocus }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const confirm = useRef<HTMLButtonElement>(null);
 
   async function reset() {
     if (busy) return;
-    confirm.current?.focus();
     setBusy(true);
     setError('');
     try {
@@ -36,25 +31,14 @@ export function ResetParty({ run, refresh, open, onOpenChange, restoreFocus }: {
     if (!next) setError('');
     onOpenChange(next);
   }}>
-    <AlertDialogContent className="reset-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
+    <ConfirmationContent title="Сбросить прогресс?" busy={busy} error={error}
+      confirmLabel={busy ? 'Сбрасываем…' : 'Сбросить и ждать старта'} onConfirm={reset}
       onCloseAutoFocus={event => {
         event.preventDefault();
         restoreFocus();
       }}>
-      <AlertDialogTitle>Сбросить прогресс?</AlertDialogTitle>
-      <AlertDialogDescription asChild>
-        <div className="reset-description">
-          <p>Партия вернётся в ожидание старта. Предметы, сцены и музыкальные ячейки закроются.</p>
-          <p>Персонажи, ссылка, коды, вложения и исправленные тексты сохранятся.</p>
-        </div>
-      </AlertDialogDescription>
-      {error && <Message>{error}</Message>}
-      <div className="reset-actions">
-        <AlertDialogCancel className="game-button" variant="secondary" disabled={busy}>Отмена</AlertDialogCancel>
-        <Button ref={confirm} aria-disabled={busy} onClick={reset}>
-          {busy ? 'Сбрасываем…' : 'Сбросить и ждать старта'}
-        </Button>
-      </div>
-    </AlertDialogContent>
+      <p>Партия вернётся в ожидание старта. Предметы, сцены и музыкальные ячейки закроются.</p>
+      <p>Персонажи, ссылка, коды, вложения и исправленные тексты сохранятся.</p>
+    </ConfirmationContent>
   </AlertDialog>;
 }

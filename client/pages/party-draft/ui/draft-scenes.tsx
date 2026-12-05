@@ -7,8 +7,7 @@ export function DraftScenes({ draft }: { draft: Draft }) {
 
   return <>
     <ActionLink href={'#' + path + '/new'}>Создать сцену</ActionLink>
-    <div className="rows">{draft.scenes.map(scene => <Row key={scene.id} title={scene.name} path={path + '/' + scene.id}
-      detail={'Участников · ' + draft.members.filter(member => member.sceneId === scene.id).length} />)}</div>
+    <div className="rows">{draft.scenes.map(scene => <Row key={scene.id} title={scene.name} path={path + '/' + scene.id} />)}</div>
     {!draft.scenes.length && <p>В партии пока нет сцен.</p>}
   </>;
 }

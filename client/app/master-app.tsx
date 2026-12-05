@@ -39,10 +39,13 @@ function Cabinet({ route, logout, leaving, notice }: {
   const url = route.legacyId ? '/api/admin/parties/' + encodeURIComponent(route.legacyId) : masterPartyApi;
   const load = useCallback(() => masterRequest<Draft>(url), [url]);
   const { value: draft, error, refresh } = useRefresh(load, draft => Boolean(draft.startedAt));
-  const canonicalHash = '#' + [partyPath, ...segments].join('/');
+  const [group, id, section] = segments;
+  const draftScene = Boolean(draft && !draft.startedAt && group === 'scenes' && section === 'participants' &&
+    draft.scenes.some(scene => scene.id === id));
+  const canonicalHash = '#' + [partyPath, ...(draftScene ? segments.slice(0, 2) : segments)].join('/');
   useEffect(() => {
-    if (draft && route.legacyId) location.replace(canonicalHash);
-  }, [draft, route.legacyId, canonicalHash]);
+    if (draft && (route.legacyId || draftScene) && location.hash !== canonicalHash) location.replace(canonicalHash);
+  }, [draft, route.legacyId, draftScene, canonicalHash]);
   const activeTab = tabIds.find(tab => tab === segments[0]) ?? 'scenes';
   const isDetail = segments.length > 1;
   const changeTab = (tab: string) => go(partyPath + '/' + tab);

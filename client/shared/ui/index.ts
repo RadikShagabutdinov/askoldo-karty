@@ -6,6 +6,7 @@ export { ConnectionMessage } from './connection-message';
 export { CheckField } from './check-field';
 export { Disclosure } from './disclosure';
 export { Message } from './message';
+export { ConfirmationContent } from './confirmation-content';
 export { Card } from './shadcn/card';
 export { Item } from './shadcn/item';
 export { NativeSelectOption } from './shadcn/native-select';

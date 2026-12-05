@@ -25,8 +25,8 @@ export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Pr
     {ready > 0 && <ActionLink href={api + '/music.zip'} download>Скачать подборку</ActionLink>}
     {rows.length ? <section>
       <Field label="Найти по названию или номеру персонажа" type="search" value={query} onChange={e => setQuery(e.target.value)} />
-      <div className="rows">{visible.map(({ person, slot, trait, song }) => <ListItem className="scene-row music-row" key={person.id + slot}>
-        <div className="scene-details">
+      <div className="rows">{visible.map(({ person, slot, trait, song }) => <ListItem className="music-row" key={person.id + slot}>
+        <div className="music-details">
           <small>№ {person.number} · {trait}</small>
           {song?.name || 'Ждём песню'}
           {song && <small>{song.audioFile ? 'Файл готов' : 'Есть ссылка'}</small>}
@@ -35,7 +35,7 @@ export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Pr
         {!draft.startedAt ? <ActionLink href={'#' + base + '/music/' + person.id + '/' + slot}>
           {song ? 'Изменить' : 'Добавить песню'}</ActionLink>
           : song && (song.openedAt ? <small role="status">Воспоминание открыто</small> :
-            <OpenMemory run={draft.run} kind="music" id={song.id} refresh={refresh} />)}
+            <OpenMemory run={draft.run} id={song.id} refresh={refresh} />)}
       </ListItem>)}</div>
       {!visible.length && <p>Совпадений нет.</p>}
     </section> : <p>Добавьте персонажа, чтобы подготовить его песни.</p>}

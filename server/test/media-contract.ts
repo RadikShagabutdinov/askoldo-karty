@@ -109,17 +109,36 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await getImage(row(first.id).audioFile, 404);
   await request(player + '/memories/' + item + '/open', 200, cookies[0], { run, pin: '2468' });
   await getImage(row(item).imageFile, 200);
-  await request(admin + '/scenes/' + scene + '/open', 200, master, { run });
+  const scenePath = admin + '/scenes/' + scene;
+  const openScene = scenePath + '/open';
+  const closeScene = scenePath + '/close';
+  await request(openScene, 200, master, { run, version: 2 });
   for (const [index, cookie] of cookies.entries()) {
     await getImage(images[index], 200, cookie);
     await getImage(images[1 - index], 404, cookie);
   }
   for (const file of files.slice(0, 3)) await getImage(file, 404, cookies[1]);
 
+  await request(closeScene, 200, master, { run, version: 3 });
+  for (const [index, cookie] of cookies.entries()) {
+    const cardEntry = (await card(cookie)).entries.find((entry: Entry) => entry.id === scene);
+    assert.equal(cardEntry.body, undefined);
+    assert.equal(cardEntry.image, undefined);
+    await getImage(images[index], 404, cookie);
+  }
+  await getImage(row(item).imageFile, 200);
+  await getImage(row(first.id).imageFile, 200);
+  await request(openScene, 200, master, { run, version: 4 });
+  for (const [index, cookie] of cookies.entries()) {
+    const cardEntry = (await card(cookie)).entries.find((entry: Entry) => entry.id === scene);
+    assert.equal(cardEntry.body, people[index]);
+    assert.equal(cardEntry.image, images[index]);
+    await getImage(images[index], 200, cookie);
+  }
+
   const nextRun = run + 1;
   const reset = admin + '/reset';
   const start = admin + '/start';
-  const openScene = admin + '/scenes/' + scene + '/open';
   const openItem = player + '/memories/' + item + '/open';
   const editItem = admin + '/characters/' + people[0] + '/entries/memory/' + item;
   const edit = { run, version: 1, hint: 'Новая подсказка', body: 'Исправленный текст' };
@@ -151,7 +170,8 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await request(start, 409, master, { run });
   const newStart = await (await request(start, 200, master, { run: nextRun })).json();
   assert.notEqual(newStart.startedAt, beforeReset.startedAt);
-  await request(openScene, 409, master, { run });
+  await request(openScene, 409, master, { run, version: 5 });
+  await request(closeScene, 409, master, { run, version: 5 });
   await request(openMusic, 409, master, { run });
   await request(openItem, 400, cookies[0], { pin: '2468' });
   await request(openItem, 409, cookies[0], { run, pin: '2468' });

@@ -2,7 +2,9 @@ import { characterEntries, type Draft } from '../entities/game';
 import { PartyMusic } from '../pages/party-music';
 import { DraftCharacter, DraftEditor, DraftScenes } from '../pages/party-draft';
 import { PartyPlayers } from '../pages/party-players';
-import { RunningCharacter, RunningScenes } from '../pages/running-party';
+import { RunningCharacter, RunningScene, RunningScenes } from '../pages/running-party';
+import { partyPath } from '../shared/navigation';
+import { Back } from '../shared/ui';
 
 export function MasterParty({ draft, segments, refresh }: {
   draft: Draft; segments: string[]; refresh: () => Promise<void>;
@@ -20,8 +22,17 @@ export function MasterParty({ draft, segments, refresh }: {
     return <PartyMusic draft={draft} refresh={refresh} />;
   }
   if (group === 'characters' && !id) return <PartyPlayers draft={draft} />;
-  if (!group || (group === 'scenes' && (!id || draft.startedAt))) {
-    return draft.startedAt ? <RunningScenes draft={draft} refresh={refresh} /> : <DraftScenes draft={draft} />;
+  if (!group || group === 'scenes') {
+    if (!id) return draft.startedAt ? <RunningScenes scenes={draft.scenes} /> : <DraftScenes draft={draft} />;
+    const scene = draft.scenes.find(item => item.id === id);
+    if (draft.startedAt && scene) {
+      return <RunningScene draft={draft} scene={scene} refresh={refresh}
+        participantId={section === 'participants' ? entryKind ?? '' : undefined} />;
+    }
+    if (!draft.startedAt && (scene || id === 'new')) {
+      return <DraftEditor draft={draft} refresh={refresh} edit={{ kind: 'scene', scene }} />;
+    }
+    return <><Back path={partyPath + '/scenes'}>К сценам</Back><h1>Сцена не найдена</h1></>;
   }
   if (draft.startedAt) {
     if (!person) return <DraftEditor draft={draft} refresh={refresh} edit={{ kind: 'missing' }} />;
@@ -32,10 +43,6 @@ export function MasterParty({ draft, segments, refresh }: {
     return <RunningCharacter run={draft.run} person={person} entries={entries} entry={entry} refresh={refresh} />;
   }
 
-  if (group === 'scenes') {
-    const scene = draft.scenes.find(item => item.id === id);
-    if (scene || id === 'new') return <DraftEditor draft={draft} refresh={refresh} edit={{ kind: 'scene', scene }} />;
-  }
   if (group === 'characters') {
     if (id === 'new' || (person && section === 'edit')) {
       return <DraftEditor draft={draft} refresh={refresh} edit={{ kind: 'character', person }} />;

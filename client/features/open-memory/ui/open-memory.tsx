@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { masterPartyApi, masterRequest } from '../../../entities/game';
 import { Button, Message } from '../../../shared/ui';
 
-export function OpenMemory({ run, kind, id, refresh }: {
-  run: number; kind: 'scene' | 'music'; id: string; refresh: () => Promise<void>;
+export function OpenMemory({ run, id, refresh }: {
+  run: number; id: string; refresh: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -12,7 +12,7 @@ export function OpenMemory({ run, kind, id, refresh }: {
     setBusy(true);
     setError('');
     try {
-      await masterRequest(masterPartyApi + (kind === 'scene' ? '/scenes/' : '/music/') + id + '/open', { run });
+      await masterRequest(masterPartyApi + '/music/' + id + '/open', { run });
       await refresh();
     } catch (reason) {
       setError((reason as Error).message);
@@ -22,7 +22,7 @@ export function OpenMemory({ run, kind, id, refresh }: {
   }
 
   return <>
-    <Button disabled={busy} onClick={open}>{busy ? 'Открываем…' : error ? 'Повторить' : kind === 'scene' ? 'Открыть сцену' : 'Открыть воспоминание'}</Button>
-    {error && <Message className="scene-error">{error}</Message>}
+    <Button disabled={busy} onClick={open}>{busy ? 'Открываем…' : error ? 'Повторить' : 'Открыть воспоминание'}</Button>
+    {error && <Message className="music-error">{error}</Message>}
   </>;
 }
