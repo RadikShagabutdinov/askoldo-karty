@@ -1,17 +1,15 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { CirclePlay, Clock3, FilePenLine } from 'lucide-react';
 import { Tabs } from 'radix-ui';
 import { masterPartyApi, masterRequest, type Draft } from '../entities/game';
 import { networkError, useMasterSession } from '../features/master-session';
-import { ResetParty } from '../features/reset-party';
-import { PlayerLink } from '../features/share-party';
-import { StartParty } from '../features/start-party';
 import { MasterLoginPage } from '../pages/master-login';
-import { useRefresh } from '../shared/lib';
+import { useRefresh, useTabSwipe } from '../shared/lib';
 import { go, partyPath } from '../shared/navigation';
 import { Back, Button, ConnectionMessage, Message } from '../shared/ui';
-import { GameExit, GameShell } from './game-shell';
+import { GameExit } from './game-shell';
 import { MasterParty } from './master-party';
+import { PartyControls } from './party-controls';
 import { masterRoute } from './routes';
 
 const tabs = [
@@ -19,6 +17,7 @@ const tabs = [
   { id: 'characters', label: 'Игроки' },
   { id: 'music', label: 'Музыка' }
 ] as const;
+const tabIds = tabs.map(tab => tab.id);
 
 function PartyStatus({ draft }: { draft?: Draft }) {
   const started = Boolean(draft?.startedAt);
@@ -44,18 +43,25 @@ function Cabinet({ route, logout, leaving, notice }: {
   useEffect(() => {
     if (draft && route.legacyId) location.replace(canonicalHash);
   }, [draft, route.legacyId, canonicalHash]);
-  const activeTab = tabs.find(tab => tab.id === segments[0])?.id ?? 'scenes';
+  const activeTab = tabIds.find(tab => tab === segments[0]) ?? 'scenes';
   const isDetail = segments.length > 1;
+  const changeTab = (tab: string) => go(partyPath + '/' + tab);
+  const swipe = useTabSwipe(tabIds, activeTab, changeTab);
+  const controlsTrigger = useRef<HTMLButtonElement>(null);
 
   return <Tabs.Root className="game-shell cabinet-shell" value={activeTab}
-    activationMode="manual" onValueChange={tab => go(partyPath + '/' + tab)}>
+    activationMode="manual" onValueChange={changeTab}>
     <header className="cabinet-header">
       <div className="cabinet-navigation glass-surface">
         <div className="game-toolbar">
           <PartyStatus draft={draft} />
-          <GameExit logout={logout} leaving={leaving} />
+          <div className="cabinet-toolbar-actions">
+            <GameExit logout={logout} leaving={leaving} />
+            {draft && !isDetail && <PartyControls key={draft.run} run={draft.run}
+              started={Boolean(draft.startedAt)} tab={activeTab} refresh={refresh} trigger={controlsTrigger} />}
+          </div>
         </div>
-        {draft && <Tabs.List className="cabinet-tabs" aria-label="Разделы кабинета">
+        {draft && <Tabs.List className="cabinet-tabs" aria-label="Разделы кабинета" {...swipe}>
           {tabs.map(tab => <Tabs.Trigger key={tab.id} value={tab.id}>{tab.label}</Tabs.Trigger>)}
         </Tabs.List>}
       </div>
@@ -66,32 +72,25 @@ function Cabinet({ route, logout, leaving, notice }: {
         {!draft && route.legacyId && <Back path="/">К партии</Back>}
       </ConnectionMessage></div>}
       {!draft && !error && <p role="status" className="cabinet-feedback glass-surface">Загружаем…</p>}
-      {draft && <>
-        {!isDetail && <div className="cabinet-actions glass-surface">
-          <PlayerLink />
-          <div className="cabinet-run-action">
-            {draft.startedAt ? <ResetParty key={draft.run} run={draft.run} refresh={refresh} />
-              : <StartParty key={draft.run} run={draft.run} refresh={refresh} />}
-          </div>
-        </div>}
-        {tabs.map(tab => <Tabs.Content key={tab.id} value={tab.id}
-          className="cabinet-content glass-surface">
-          {tab.id === activeTab && <MasterParty key={[draft.run, ...segments].join('/')}
-            draft={draft} segments={segments} refresh={refresh} />}
-        </Tabs.Content>)}
-      </>}
+      {draft && tabs.map(tab => <Tabs.Content key={tab.id} value={tab.id}
+        className="cabinet-content glass-surface" {...(!isDetail && swipe)}>
+        {tab.id === activeTab && <MasterParty key={[draft.run, ...segments].join('/')}
+          draft={draft} segments={segments} refresh={refresh} />}
+      </Tabs.Content>)}
     </main>
   </Tabs.Root>;
 }
 
-export function MasterApp({ hash, clearHash }: { hash: string; clearHash: () => void }) {
-  const session = useMasterSession(clearHash);
+export function MasterApp({ hash, resetRoute, renderAccess }: {
+  hash: string; resetRoute: () => void; renderAccess: (content: ReactNode) => ReactNode;
+}) {
+  const session = useMasterSession(resetRoute);
   if (session.screen === 'cabinet') {
     const route = masterRoute(hash);
     return <Cabinet key={route.legacyId ?? 'cabinet'} route={route} logout={session.logout}
       leaving={session.busy} notice={session.notice} />;
   }
-  return <GameShell compact>
+  return renderAccess(<div className="glass-surface game-panel game-panel-compact">
     {session.screen === 'loading' && <p role="status">Открываем кабинет…</p>}
     {session.screen === 'unavailable' && <>
       <h1>Кабинет недоступен</h1>
@@ -101,5 +100,5 @@ export function MasterApp({ hash, clearHash }: { hash: string; clearHash: () => 
     {session.screen === 'login' && <MasterLoginPage code={session.code} changeCode={session.changeCode}
       fieldError={session.fieldError} busy={session.busy} login={session.login} />}
     {session.notice && <Message>{session.notice}</Message>}
-  </GameShell>;
+  </div>);
 }

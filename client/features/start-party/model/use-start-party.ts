@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { masterPartyApi, masterRequest } from '../../../entities/game';
-import { Button, Message } from '../../../shared/ui';
 
 type Incomplete = { number: string; fields: string[] };
 
-export function StartParty({ run, refresh }: { run: number; refresh: () => Promise<void> }) {
-  const [startPending, setStartPending] = useState(false);
+export function useStartParty(run: number, refresh: () => Promise<void>) {
+  const [retry, setRetry] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [incomplete, setIncomplete] = useState<Incomplete[]>([]);
 
   async function start() {
+    if (busy) return;
     setBusy(true);
     setError('');
     setIncomplete([]);
-    setStartPending(true);
+    setRetry(true);
     try {
       await masterRequest(masterPartyApi + '/start', { run });
       await refresh();
@@ -22,17 +22,11 @@ export function StartParty({ run, refresh }: { run: number; refresh: () => Promi
       const failure = reason as Error & { incomplete?: Incomplete[]; status?: number };
       setError(failure.message);
       setIncomplete(failure.incomplete ?? []);
-      if (failure.status === 409) setStartPending(false);
+      if (failure.status === 409) setRetry(false);
     } finally {
       setBusy(false);
     }
   }
 
-  return <>
-    <Button disabled={busy} onClick={start}>{busy ? 'Запускаем…' : startPending ? 'Повторить' : 'Начать партию'}</Button>
-    {error && <Message>{error}</Message>}
-    {incomplete.length > 0 && <ul>{incomplete.map(person => <li key={person.number}>
-      № {person.number} · {person.fields.join(', ')}
-    </li>)}</ul>}
-  </>;
+  return { start, busy, retry, error, incomplete };
 }

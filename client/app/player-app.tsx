@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { entryKey, loadPlayerCard, logoutPlayer } from '../entities/game';
 import { PlayerLoginPage, PlayerWaitingPage } from '../pages/player-access';
 import { PlayerCardPage } from '../pages/player-card';
@@ -7,8 +7,8 @@ import { useRefresh } from '../shared/lib';
 import { Back, ConnectionMessage } from '../shared/ui';
 import { GameShell } from './game-shell';
 
-export function PlayerApp({ hash, clearHash }: {
-  hash: string; clearHash: () => void;
+export function PlayerApp({ hash, resetRoute, renderAccess }: {
+  hash: string; resetRoute: () => void; renderAccess: (content: ReactNode) => ReactNode;
 }) {
   const { value: card, refresh, error, reset } = useRefresh(loadPlayerCard, true);
   const [notice, setNotice] = useState('');
@@ -20,7 +20,7 @@ export function PlayerApp({ hash, clearHash }: {
     setLeaving(true);
     try {
       await logoutPlayer();
-      clearHash();
+      resetRoute();
       reset(null);
     } catch (reason) {
       setNotice((reason as Error).message);
@@ -41,11 +41,15 @@ export function PlayerApp({ hash, clearHash }: {
     previousEntry.current = activeEntry;
   }, [activeEntry, started]);
 
-  return <GameShell logout={card ? logout : undefined} leaving={leaving} map={card === null || (started && !entry)} compact
-    back={entry && <Back path="map">К карте</Back>}>
-    {(error || notice) && <ConnectionMessage message={notice || error} retry={notice ? logout : refresh} />}
+  if (!card) return renderAccess(<>
+    {error && <ConnectionMessage message={error} retry={refresh} />}
     {card === undefined && !error && <p role="status">Открываем партию…</p>}
     {card === null && <PlayerLoginPage refresh={refresh} />}
+  </>);
+
+  return <GameShell logout={logout} leaving={leaving} map={started && !entry} compact
+    back={entry && <Back path="map">К карте</Back>}>
+    {(error || notice) && <ConnectionMessage message={notice || error} retry={notice ? logout : refresh} />}
     {card?.status === 'waiting' && <PlayerWaitingPage />}
     {card?.status === 'started' && (entry
       ? <PlayerMemoryPage key={card.run} run={card.run} entry={entry} refresh={refresh} />

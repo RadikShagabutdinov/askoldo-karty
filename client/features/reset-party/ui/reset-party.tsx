@@ -1,15 +1,17 @@
 import { useRef, useState } from 'react';
 import { masterPartyApi, masterRequest } from '../../../entities/game';
 import {
-  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger,
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
   Button, Message
 } from '../../../shared/ui';
 
-export function ResetParty({ run, refresh }: {
+export function ResetParty({ run, refresh, open, onOpenChange, restoreFocus }: {
   run: number;
   refresh: () => Promise<void>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  restoreFocus: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const confirm = useRef<HTMLButtonElement>(null);
@@ -31,11 +33,14 @@ export function ResetParty({ run, refresh }: {
 
   return <AlertDialog open={open} onOpenChange={next => {
     if (busy) return;
-    if (next) setError('');
-    setOpen(next);
+    if (!next) setError('');
+    onOpenChange(next);
   }}>
-    <AlertDialogTrigger asChild><Button variant="secondary">Сбросить прогресс</Button></AlertDialogTrigger>
-    <AlertDialogContent className="reset-dialog glass-surface" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}>
+    <AlertDialogContent className="reset-dialog" onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
+      onCloseAutoFocus={event => {
+        event.preventDefault();
+        restoreFocus();
+      }}>
       <AlertDialogTitle>Сбросить прогресс?</AlertDialogTitle>
       <AlertDialogDescription asChild>
         <div className="reset-description">

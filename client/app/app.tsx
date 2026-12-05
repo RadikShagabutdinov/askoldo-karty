@@ -1,13 +1,24 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { AccessShell } from './access-shell';
 import { MasterApp } from './master-app';
 import { PlayerApp } from './player-app';
-import { useBrowserRoute } from './routes';
+import { useBrowserRoute, type Role } from './routes';
 
 export function App() {
   const route = useBrowserRoute();
+  const focusRole = useRef<Role | null>(null);
   useEffect(() => {
-    document.title = route.isPlayer ? 'Карта персонажа' : 'Кабинет мастера';
-  }, [route.isPlayer]);
-  return route.isPlayer ? <PlayerApp hash={route.hash} clearHash={route.clearHash} />
-    : <MasterApp hash={route.hash} clearHash={route.clearHash} />;
+    document.title = route.role === 'player' ? 'Карта персонажа' : 'Кабинет мастера';
+  }, [route.role]);
+
+  function renderAccess(content: ReactNode) {
+    return <AccessShell role={route.role} focusRole={focusRole} onRoleChange={role => {
+      focusRole.current = role;
+      route.selectRole(role);
+    }}>{content}</AccessShell>;
+  }
+
+  return route.role === 'player'
+    ? <PlayerApp hash={route.hash} resetRoute={route.resetRoute} renderAccess={renderAccess} />
+    : <MasterApp hash={route.hash} resetRoute={route.resetRoute} renderAccess={renderAccess} />;
 }

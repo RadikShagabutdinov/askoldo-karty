@@ -3,4 +3,3 @@ export function go(path: string) {
 }
 
 export const partyPath = '/party';
-export const playerPath = '/play';

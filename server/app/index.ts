@@ -55,10 +55,13 @@ export function createApp() {
     const legacyParty = c.req.query('party');
     if (legacyParty === undefined) return serveClient(c, next);
     c.header('Cache-Control', 'no-store');
-    if (legacyParty.toLowerCase() === await activePartyId()) return c.redirect('/play');
+    if (legacyParty.toLowerCase() === await activePartyId()) return c.redirect('/');
     return c.text('Партия не найдена. Проверьте ссылку.', 404);
   });
-  app.get('/play', serveClient);
+  app.get('/play', c => {
+    c.header('Cache-Control', 'no-store');
+    return c.redirect('/');
+  });
   app.get('/assets/*', serveStatic({ root: './dist' }));
   app.onError((error, c) => {
     if (error instanceof ApiError) {

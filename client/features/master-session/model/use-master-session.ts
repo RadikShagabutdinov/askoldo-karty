@@ -3,9 +3,10 @@ import { masterSessionEnded } from '../../../entities/game';
 import { requestHttp } from '../../../shared/api';
 
 type Screen = 'loading' | 'login' | 'cabinet' | 'unavailable';
+const cabinetApi = '/api/admin/cabinet';
 export const networkError = 'Не удалось связаться с сервером. Попробуйте ещё раз.';
 
-export function useMasterSession(clearHash: () => void) {
+export function useMasterSession(resetRoute: () => void) {
   const [screen, setScreen] = useState<Screen>('loading');
   const [code, setCode] = useState('');
   const [fieldError, setFieldError] = useState('');
@@ -14,7 +15,7 @@ export function useMasterSession(clearHash: () => void) {
 
   async function openCabinet() {
     try {
-      const response = await requestHttp('/api/admin/cabinet');
+      const response = await requestHttp(cabinetApi, undefined, AbortSignal.timeout(10000));
       if (response.status === 401) {
         setScreen('login');
         return;
@@ -32,6 +33,36 @@ export function useMasterSession(clearHash: () => void) {
     window.addEventListener(masterSessionEnded, ended);
     return () => window.removeEventListener(masterSessionEnded, ended);
   }, []);
+
+  useEffect(() => {
+    if (screen !== 'cabinet') return;
+    const controller = new AbortController();
+    let checking = false;
+    async function checkSession() {
+      if (checking || document.visibilityState !== 'visible') return;
+      checking = true;
+      try {
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+        const response = await requestHttp(cabinetApi, undefined, signal);
+        if (!controller.signal.aborted && response.status === 401) {
+          window.dispatchEvent(new Event(masterSessionEnded));
+        }
+      } catch {
+        // Keep the cabinet available when the session check could not reach the server.
+      } finally {
+        checking = false;
+      }
+    }
+    const timer = window.setInterval(checkSession, 30000);
+    document.addEventListener('visibilitychange', checkSession);
+    window.addEventListener('pageshow', checkSession);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', checkSession);
+      window.removeEventListener('pageshow', checkSession);
+    };
+  }, [screen]);
 
   async function login(event: FormEvent) {
     event.preventDefault();
@@ -62,7 +93,7 @@ export function useMasterSession(clearHash: () => void) {
     try {
       const response = await requestHttp('/api/admin/logout', {});
       if (!response.ok && response.status !== 401) throw new Error();
-      clearHash();
+      resetRoute();
       setScreen('login');
     } catch {
       setNotice(networkError);

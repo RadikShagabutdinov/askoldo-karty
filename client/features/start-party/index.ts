@@ -1,1 +1,1 @@
-export { StartParty } from './ui/start-party';
+export { useStartParty } from './model/use-start-party';

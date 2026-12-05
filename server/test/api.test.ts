@@ -144,8 +144,12 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   await t.test('Сеансы игроков, состояние ожидания и изоляция', async () => {
     const legacy = await app.request('/?party=' + party);
     assert.equal(legacy.status, 302);
-    assert.equal(legacy.headers.get('Location'), '/play');
+    assert.equal(legacy.headers.get('Location'), '/');
     assert.equal(legacy.headers.get('Cache-Control'), 'no-store');
+    const previousPlayerPage = await app.request('/play');
+    assert.equal(previousPlayerPage.status, 302);
+    assert.equal(previousPlayerPage.headers.get('Location'), '/');
+    assert.equal(previousPlayerPage.headers.get('Cache-Control'), 'no-store');
     assert.equal((await app.request('/?party=' + other)).status, 404);
     assert.equal((await app.request('/?party=bad')).status, 404);
     await request(player + '/card', 401, undefined, masterCookie);
@@ -154,6 +158,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     otherCookie = session((await request(player + '/login', 204, { ...credentials, number: '8' })).response, '__Host-askoldo_player');
     assert.deepEqual((await request(player + '/card', 200, undefined, playerCookie)).json, { status: 'waiting' });
     await request(cabinet, 401, undefined, playerCookie);
+    await request(draft, 401, undefined, playerCookie);
+    await request(draft + '/start', 401, { run: 1 }, playerCookie);
     await request(open, 409, { run: 1, pin }, playerCookie);
     for (let index = 0; index < 4; index++) await request(player + '/login', 401, { ...credentials, code: 'wrong' });
     assert.equal((await request(player + '/login', 429, credentials)).response.headers.get('Retry-After'), '60');
