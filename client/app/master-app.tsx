@@ -4,20 +4,16 @@ import { Tabs } from 'radix-ui';
 import { masterPartyApi, masterRequest, type Draft } from '../entities/game';
 import { networkError, useMasterSession } from '../features/master-session';
 import { MasterLoginPage } from '../pages/master-login';
-import { useRefresh, useTabSwipe } from '../shared/lib';
+import { useRefresh, useScreenMotion, useTabSwipe } from '../shared/lib';
 import { go, partyPath } from '../shared/navigation';
 import { Back, Button, ConnectionMessage, Message } from '../shared/ui';
 import { GameExit } from './game-shell';
 import { MasterParty } from './master-party';
 import { PartyControls } from './party-controls';
 import { masterRoute } from './routes';
+import { cabinetTabs as tabIds, TabIndicator } from './tab-motion';
 
-const tabs = [
-  { id: 'scenes', label: 'Сцены' },
-  { id: 'characters', label: 'Игроки' },
-  { id: 'music', label: 'Музыка' }
-] as const;
-const tabIds = tabs.map(tab => tab.id);
+const labels = { scenes: 'Сцены', characters: 'Игроки', music: 'Музыка' };
 
 function PartyStatus({ draft }: { draft?: Draft }) {
   const started = Boolean(draft?.startedAt);
@@ -42,7 +38,8 @@ function Cabinet({ route, logout, leaving, notice }: {
   const [group, id, section] = segments;
   const draftScene = Boolean(draft && !draft.startedAt && group === 'scenes' && section === 'participants' &&
     draft.scenes.some(scene => scene.id === id));
-  const canonicalHash = '#' + [partyPath, ...(draftScene ? segments.slice(0, 2) : segments)].join('/');
+  const screenSegments = draftScene ? segments.slice(0, 2) : segments;
+  const canonicalHash = '#' + [partyPath, ...screenSegments].join('/');
   useEffect(() => {
     if (draft && (route.legacyId || draftScene) && location.hash !== canonicalHash) location.replace(canonicalHash);
   }, [draft, route.legacyId, draftScene, canonicalHash]);
@@ -51,6 +48,12 @@ function Cabinet({ route, logout, leaving, notice }: {
   const changeTab = (tab: string) => go(partyPath + '/' + tab);
   const swipe = useTabSwipe(tabIds, activeTab, changeTab);
   const controlsTrigger = useRef<HTMLButtonElement>(null);
+  const panels = {
+    scenes: useRef<HTMLDivElement>(null),
+    characters: useRef<HTMLDivElement>(null),
+    music: useRef<HTMLDivElement>(null)
+  };
+  useScreenMotion(panels[activeTab], draft ? screenSegments.join('/') || 'scenes' : null, 'detail', tabIds.indexOf(activeTab));
 
   return <Tabs.Root className="game-shell cabinet-shell" value={activeTab}
     activationMode="manual" onValueChange={changeTab}>
@@ -65,7 +68,8 @@ function Cabinet({ route, logout, leaving, notice }: {
           </div>
         </div>
         {draft && <Tabs.List className="cabinet-tabs" aria-label="Разделы кабинета" {...swipe}>
-          {tabs.map(tab => <Tabs.Trigger key={tab.id} value={tab.id}>{tab.label}</Tabs.Trigger>)}
+          <TabIndicator index={tabIds.indexOf(activeTab)} />
+          {tabIds.map(tab => <Tabs.Trigger key={tab} value={tab}>{labels[tab]}</Tabs.Trigger>)}
         </Tabs.List>}
       </div>
     </header>
@@ -75,9 +79,10 @@ function Cabinet({ route, logout, leaving, notice }: {
         {!draft && route.legacyId && <Back path="/">К партии</Back>}
       </ConnectionMessage></div>}
       {!draft && !error && <p role="status" className="cabinet-feedback glass-surface">Загружаем…</p>}
-      {draft && tabs.map(tab => <Tabs.Content key={tab.id} value={tab.id}
+      {draft && tabIds.map(tab => <Tabs.Content key={tab} value={tab}
+        ref={panels[tab]}
         className="cabinet-content glass-surface" {...(!isDetail && swipe)}>
-        {tab.id === activeTab && <MasterParty key={[draft.run, ...segments].join('/')}
+        {tab === activeTab && <MasterParty key={[draft.run, ...segments].join('/')}
           draft={draft} segments={segments} refresh={refresh} />}
       </Tabs.Content>)}
     </main>

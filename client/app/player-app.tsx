@@ -3,7 +3,7 @@ import { entryKey, loadPlayerCard, logoutPlayer } from '../entities/game';
 import { PlayerLoginPage, PlayerWaitingPage } from '../pages/player-access';
 import { PlayerCardPage } from '../pages/player-card';
 import { PlayerMemoryPage } from '../pages/player-memory';
-import { useRefresh } from '../shared/lib';
+import { useRefresh, useScreenMotion } from '../shared/lib';
 import { Back, ConnectionMessage } from '../shared/ui';
 import { GameShell } from './game-shell';
 
@@ -14,6 +14,7 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
   const [notice, setNotice] = useState('');
   const [leaving, setLeaving] = useState(false);
   const previousEntry = useRef<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
 
   async function logout() {
     setNotice('');
@@ -32,6 +33,7 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
   const entry = card?.status === 'started' && card.entries.find(item => '#entry/' + entryKey(item) === hash);
   const activeEntry = entry ? entryKey(entry) : null;
   const started = card?.status === 'started';
+  useScreenMotion(panel, started ? activeEntry ?? 'map' : null, entry ? 'memory' : 'return');
   useEffect(() => {
     if (activeEntry) document.getElementById('memory-title')?.focus({ preventScroll: true });
     else if (started && previousEntry.current) {
@@ -47,7 +49,7 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
     {card === null && <PlayerLoginPage refresh={refresh} />}
   </>);
 
-  return <GameShell logout={logout} leaving={leaving} map={started && !entry} compact
+  return <GameShell logout={logout} leaving={leaving} map={started && !entry} compact panelRef={panel}
     back={entry && <Back path="map">К карте</Back>}>
     {(error || notice) && <ConnectionMessage message={notice || error} retry={notice ? logout : refresh} />}
     {card?.status === 'waiting' && <PlayerWaitingPage />}

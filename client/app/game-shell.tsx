@@ -1,5 +1,5 @@
 import { LogOut } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Button } from '../shared/ui';
 
 export function GameExit({ logout, leaving }: { logout: () => void; leaving?: boolean }) {
@@ -8,11 +8,12 @@ export function GameExit({ logout, leaving }: { logout: () => void; leaving?: bo
   </Button>;
 }
 
-export function GameShell({ children, logout, leaving, back, map = false, compact = false }: {
+export function GameShell({ children, logout, leaving, back, panelRef, map = false, compact = false }: {
   children: ReactNode;
   logout?: () => void;
   leaving?: boolean;
   back?: ReactNode;
+  panelRef?: RefObject<HTMLElement | null>;
   map?: boolean;
   compact?: boolean;
 }) {
@@ -21,7 +22,7 @@ export function GameShell({ children, logout, leaving, back, map = false, compac
       {back}
       <GameExit logout={logout} leaving={leaving} />
     </header>}
-    <main className={map ? 'game-map' : compact ? 'glass-surface game-panel game-panel-compact' : 'glass-surface game-panel'}>
+    <main ref={panelRef} className={map ? 'game-map' : compact ? 'glass-surface game-panel game-panel-compact' : 'glass-surface game-panel'}>
       {children}
     </main>
   </div>;

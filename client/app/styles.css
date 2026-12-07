@@ -252,6 +252,8 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .cabinet-controls-menu > .game-button { width: 100%; min-height: 44px; padding: .5rem .75rem; }
 .cabinet-controls-menu ul { margin: .5rem 0 0; padding-inline-start: 1.375rem; color: var(--soft); }
 .cabinet-tabs, .access-tabs {
+  position: relative;
+  isolation: isolate;
   display: grid;
   gap: .25rem;
 }
@@ -265,7 +267,16 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   border-radius: 1rem;
 }
 .access-panel > .game-panel { margin-top: .875rem; }
+.tab-indicator {
+  position: absolute;
+  grid-row: 1 / span 1;
+  inset: 0;
+  pointer-events: none;
+  border-radius: var(--radius);
+  background: var(--tile);
+}
 .cabinet-tabs button, .access-tabs button {
+  position: relative;
   min-height: 44px;
   padding: .4rem .25rem;
   border: 1px solid transparent;
@@ -276,8 +287,12 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   cursor: pointer;
 }
 .cabinet-tabs button[data-state="active"], .access-tabs button[data-state="active"] {
-  background: var(--tile);
   color: var(--window-light);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cabinet-tabs button, .access-tabs button {
+    transition: color 180ms ease-out;
+  }
 }
 @media (hover: hover) {
   .cabinet-tabs button[data-state="inactive"]:hover, .access-tabs button[data-state="inactive"]:hover {
@@ -409,3 +424,19 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   .confirmation-dialog { border-color: var(--soft); }
   .confirmation-description { color: var(--ink); }
 }
+
+/* Each panel keeps its own captured size, even when the two lists have different heights. */
+:root[data-tab-motion] { view-transition-name: none; --tab-in-x: 32px; --tab-out-x: -24px; }
+:root[data-tab-motion="backward"] { --tab-in-x: -32px; --tab-out-x: 24px; }
+[data-tab-snapshot="old"] :is(.cabinet-content, .access-panel)[data-state="active"] { view-transition-name: tab-out; }
+[data-tab-snapshot="new"] :is(.cabinet-content, .access-panel)[data-state="active"] { view-transition-name: tab-in; }
+:root[data-tab-motion]::view-transition {
+  pointer-events: none;
+  clip-path: inset(var(--tab-clip-top) 0 0);
+}
+::view-transition-group(tab-in), ::view-transition-group(tab-out) { animation: none; pointer-events: none; }
+::view-transition-old(tab-out) { animation: tab-exit 140ms ease-in both; }
+::view-transition-new(tab-in) { animation: tab-enter 240ms cubic-bezier(.22,.7,.25,1) both; }
+@keyframes tab-exit { to { opacity: 0; transform: translateX(var(--tab-out-x)); } }
+@keyframes tab-enter { from { opacity: 0; transform: translateX(var(--tab-in-x)); } }
+.cabinet-shell, .game-shell:has(.access-tabs) { overflow-x: clip; }

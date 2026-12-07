@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { loadLoginNumbers, loginPlayer } from '../../../entities/game';
-import { useRefresh } from '../../../shared/lib';
+import { useRefresh, useScreenMotion } from '../../../shared/lib';
 import { Button, ConnectionMessage, Field, SubmitForm } from '../../../shared/ui';
 
 export function PlayerLoginPage({ refresh }: { refresh: () => Promise<void> }) {
   const { value: numbers, error, refresh: reloadNumbers } = useRefresh(loadLoginNumbers, false);
   const [selected, setSelected] = useState<string | null>(null);
   const [returnFocus, setReturnFocus] = useState<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useScreenMotion(panel, selected ?? 'picker');
 
-  if (selected !== null) return <div className="game-panel game-panel-compact glass-surface">
+  if (selected !== null) return <div ref={panel} className="game-panel game-panel-compact glass-surface">
     <h1>Персонаж № {selected}</h1>
     <SubmitForm label="Войти" pendingLabel="Входим…" secondaryAction={{ label: 'Выбрать другого персонажа', onClick: () => {
       setReturnFocus(selected);
@@ -23,7 +25,7 @@ export function PlayerLoginPage({ refresh }: { refresh: () => Promise<void> }) {
     </SubmitForm>
   </div>;
 
-  return <div className="character-picker">
+  return <div ref={panel} className="character-picker">
     <h1>Выберите своего персонажа</h1>
     {error ? <ConnectionMessage message={error} retry={reloadNumbers} />
       : !numbers ? <p role="status">Загружаем персонажей…</p>
