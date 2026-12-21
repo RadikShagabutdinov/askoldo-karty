@@ -1,2 +1,2 @@
 export { hashCode, verifyCode } from './hash';
-export { sealCode, revealCode } from './player-code';
+export { isValidPlayerCode, sealCode, revealCode } from './player-code';

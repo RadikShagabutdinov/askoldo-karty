@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { isValidPlayerCode } from '../../shared/codes';
 import { db } from '../../shared/db';
 import { digits, field, form, invalid, object, uuid } from '../../shared/http';
 import type { PartyContext } from '../../shared/http/party-context';
@@ -28,7 +29,8 @@ export const partyPreparationRoutes = new Hono<PartyContext>()
     const number = digits(body.number, 'Номер персонажа').replace(/^0+(?=\d)/, '');
     const trait1 = field(body.trait1, 'Первая черта', false, 256);
     const trait2 = field(body.trait2, 'Вторая черта', false, 256);
-    const code = field(body.code, 'Секретный код', false, 256);
+    const code = body.code;
+    if (code !== '' && !isValidPlayerCode(code)) invalid('Введите секретный код из четырёх цифр.');
     return c.json(await saveCharacter(partyId, { id, version, number, trait1, trait2, code }));
   })
   .get('/characters/:id/code', async c => {

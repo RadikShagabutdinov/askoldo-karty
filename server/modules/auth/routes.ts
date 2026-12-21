@@ -1,6 +1,7 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { isValidPlayerCode } from '../../shared/codes';
 import type { PartyContext } from '../../shared/http/party-context';
 import { changeMasterCode, hasMasterSession, isValidMasterCode, loginMaster, logoutMaster } from './master-session';
 import { listLoginNumbers, loginPlayer, logoutPlayer } from './player-session';
@@ -52,9 +53,11 @@ export const playerAuthRoutes = new Hono<PartyContext>()
   .get('/characters', async c => c.json(await listLoginNumbers(c.get('partyId'))))
   .post('/login', bodyLimit({ maxSize: 4096 }), async c => {
     const body = await c.req.json().catch(() => null);
-    if (typeof body?.number !== 'string' || !/^\d{1,32}$/.test(body.number) ||
-        typeof body.code !== 'string' || !body.code.length || body.code.length > 256) {
+    if (typeof body?.number !== 'string' || !/^\d{1,32}$/.test(body.number)) {
       return c.json({ error: 'Введите номер персонажа и секретный код.' }, 400);
+    }
+    if (!isValidPlayerCode(body.code)) {
+      return c.json({ error: 'Введите секретный код из четырёх цифр.' }, 400);
     }
     const token = await loginPlayer(c.get('partyId'), body.number, body.code);
     setCookie(c, playerSessionName, token, { ...sessionOptions, maxAge: sessionSeconds });

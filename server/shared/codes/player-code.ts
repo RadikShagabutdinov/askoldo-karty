@@ -1,6 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { ApiError } from '../http';
 
+export function isValidPlayerCode(code: unknown): code is string {
+  return typeof code === 'string' && /^[0-9]{4}$/.test(code);
+}
+
 function encryptionKey() {
   const value = process.env.PLAYER_CODE_KEY;
   if (!value || !/^[\da-f]{64}$/i.test(value)) {

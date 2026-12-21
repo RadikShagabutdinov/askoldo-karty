@@ -175,6 +175,35 @@ section > h2 + .game-button { margin-block: .7rem; }
 }
 .game-panel-compact { margin-top: clamp(1.375rem, 6svh, 3.75rem); }
 .game-panel:first-child { margin-top: clamp(3.25rem, 14svh, 8rem); }
+.player-pin { display: grid; justify-items: center; gap: .8rem; margin-top: 1.2rem; }
+.player-pin-label { margin: 0; color: var(--soft); text-align: center; }
+.player-pin-dots { display: flex; align-items: center; gap: .9rem; min-height: 1.5rem; }
+.player-pin-dots > span {
+  width: .85rem; height: .85rem; border: 1px solid var(--edge); border-radius: 50%; background: var(--input-surface);
+}
+.player-pin-dots > span[data-filled="true"] { background: var(--window-light); border-color: var(--window-light); }
+.player-pin-keypad {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; width: min(100%, 16.5rem);
+  margin-block: .35rem;
+}
+.player-pin-keypad .game-button {
+  min-height: 48px; padding: 0; aspect-ratio: 1; border-radius: 50%; font-size: 1.85rem; font-weight: 500;
+  border-color: var(--glass-edge); touch-action: manipulation;
+}
+.player-pin-keypad .game-button:active { background: var(--input-surface); }
+.player-pin-keypad .player-pin-zero { grid-column: 2; }
+.player-pin-keypad .player-pin-delete { color: var(--soft); }
+.player-pin-delete svg { width: 1.5rem; height: 1.5rem; }
+.player-pin .message { margin: 0; text-align: center; }
+.player-pin .message[role="alert"] { color: var(--error); }
+.player-pin > .game-button { width: 100%; }
+@media (max-width: 360px) {
+  .player-pin-panel > h1 { font-size: 1.5rem; }
+}
+@media (max-height: 620px) {
+  .player-pin { gap: .6rem; margin-top: .85rem; }
+  .player-pin-keypad { max-width: 14rem; }
+}
 .game-toolbar .game-button {
   min-height: 44px;
   margin: 0;

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { loadLoginNumbers, loginPlayer } from '../../../entities/game';
 import { useRefresh, useScreenMotion } from '../../../shared/lib';
-import { Button, ConnectionMessage, Field, SubmitForm } from '../../../shared/ui';
+import { Button, ConnectionMessage } from '../../../shared/ui';
+import { PlayerPinPad } from './player-pin-pad';
 
 export function PlayerLoginPage({ refresh }: { refresh: () => Promise<void> }) {
   const { value: numbers, error, refresh: reloadNumbers } = useRefresh(loadLoginNumbers, false);
@@ -10,19 +11,16 @@ export function PlayerLoginPage({ refresh }: { refresh: () => Promise<void> }) {
   const panel = useRef<HTMLDivElement>(null);
   useScreenMotion(panel, selected ?? 'picker');
 
-  if (selected !== null) return <div ref={panel} className="game-panel game-panel-compact glass-surface">
+  if (selected !== null) return <div ref={panel} className="game-panel game-panel-compact glass-surface player-pin-panel">
     <h1>Персонаж № {selected}</h1>
-    <SubmitForm label="Войти" pendingLabel="Входим…" secondaryAction={{ label: 'Выбрать другого персонажа', onClick: () => {
+    <PlayerPinPad key={selected} onReturn={() => {
       setReturnFocus(selected);
       setSelected(null);
       void reloadNumbers();
-    } }} save={async data => {
-      await loginPlayer({ number: selected, code: data.get('code') });
+    }} login={async code => {
+      await loginPlayer({ number: selected, code });
       await refresh();
-    }}>
-      <input type="hidden" name="number" value={selected} autoComplete="username" />
-      <Field autoFocus label="Секретный код" name="code" type="password" maxLength={256} autoComplete="current-password" required />
-    </SubmitForm>
+    }} />
   </div>;
 
   return <div ref={panel} className="character-picker">

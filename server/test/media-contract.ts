@@ -7,7 +7,7 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   const admin = '/api/admin/party';
   const player = '/api/player';
   const people = [randomUUID(), randomUUID()];
-  const code = 'music-test';
+  const code = '0123';
   const scene = randomUUID();
   const png = new File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j9ioAAAAASUVORK5CYII=', 'base64')], 'фото.png');
   const wave = Buffer.alloc(46);

@@ -39,7 +39,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   const secondSceneEntry = { ...closedSceneEntry, hint: 'Вспомните разговор' };
   const masterCode = 'карта';
   const recoveredCode = 'сцена';
-  const playerCode = 'test-player-code';
+  const playerCode = '0007';
+  const invalidPlayerCodes = ['123', '12345', '12a4', '12-3', ' 123', '1234\n', '１２３４', 1234, null, undefined];
   const pin = '0042';
   let masterCookie = '';
   let playerCookie = '';
@@ -115,10 +116,14 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual(await tooLarge.json(), { error: 'Слишком большой объём текста для одного сохранения.' });
     assert.deepEqual((await request(draft + '/start', 409, { run: 1 }, masterCookie)).json, { error: 'Добавьте хотя бы одного персонажа.' });
     const baseCharacter = { id: person, version: 0, number: '0007', trait1: 'Внимательность', trait2: '', code: playerCode };
+    for (const code of invalidPlayerCodes) {
+      await request(draft + '/characters', 400, { ...baseCharacter, code }, masterCookie);
+    }
     await request(draft + '/characters', 200, baseCharacter, masterCookie);
     await request(draft + '/characters', 409, baseCharacter, masterCookie);
     assert.deepEqual((await request(draft + '/start', 409, { run: 1 }, masterCookie)).json.incomplete,
       [{ number: '7', fields: ['вторая черта'] }]);
+    await request(draft + '/characters', 400, { ...baseCharacter, version: 1, code: 'abcd' }, masterCookie);
     await request(draft + '/characters', 200, { ...baseCharacter, version: 1, trait2: 'Терпение', code: '' }, masterCookie);
     const incomplete = { ...baseCharacter, id: unassigned, number: '18', trait2: 'Смелость', code: '' };
     await request(draft + '/characters', 200, incomplete, masterCookie);
@@ -159,6 +164,9 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal((await app.request('/?party=bad')).status, 404);
     await request(player + '/card', 401, undefined, masterCookie);
     const credentials = { number: '007', code: playerCode };
+    for (const code of ['', ...invalidPlayerCodes]) {
+      await request(player + '/login', 400, { ...credentials, code });
+    }
     playerCookie = session((await request(player + '/login', 204, credentials)).response, '__Host-askoldo_player');
     otherCookie = session((await request(player + '/login', 204, { ...credentials, number: '8' })).response, '__Host-askoldo_player');
     assert.deepEqual((await request(player + '/card', 200, undefined, playerCookie)).json, { status: 'waiting' });
@@ -166,7 +174,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await request(draft, 401, undefined, playerCookie);
     await request(draft + '/start', 401, { run: 1 }, playerCookie);
     await request(open, 409, { run: 1, pin }, playerCookie);
-    for (let index = 0; index < 4; index++) await request(player + '/login', 401, { ...credentials, code: 'wrong' });
+    for (let index = 0; index < 4; index++) await request(player + '/login', 401, { ...credentials, code: '9999' });
     assert.equal((await request(player + '/login', 429, credentials)).response.headers.get('Retry-After'), '60');
   });
 
