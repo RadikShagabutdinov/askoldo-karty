@@ -6,10 +6,10 @@ import { ResetParty } from '../features/reset-party';
 import { useStartParty } from '../features/start-party';
 import { Button, Message } from '../shared/ui';
 
-export function PartyControls({ run, started, tab, refresh, trigger, onPasswordChanged }: {
+export function PartyControls({ run, started, screen, refresh, trigger, onPasswordChanged }: {
   run: number;
   started: boolean;
-  tab: string;
+  screen: string;
   refresh: () => Promise<void>;
   trigger: RefObject<HTMLButtonElement | null>;
   onPasswordChanged: (changed: boolean) => void;
@@ -19,7 +19,7 @@ export function PartyControls({ run, started, tab, refresh, trigger, onPasswordC
   const openingDialog = useRef(false);
   const { start, busy, retry, error, incomplete } = useStartParty(run, refresh);
 
-  useEffect(() => { setMenuOpen(false); }, [started, tab]);
+  useEffect(() => { setMenuOpen(false); }, [started, screen]);
 
   function openDialog(next: 'reset' | 'password') {
     openingDialog.current = true;

@@ -6,6 +6,25 @@ import { RunningCharacter, RunningScene, RunningScenes } from '../pages/running-
 import { partyPath } from '../shared/navigation';
 import { Back } from '../shared/ui';
 
+export function partyScreenSegments(segments: string[], draft?: Draft): string[] {
+  if (!draft) return segments;
+  const [group, id, section] = segments;
+
+  if (draft.startedAt) {
+    if ((group === 'scenes' || group === 'characters') && id === 'new') return segments.slice(0, 1);
+    if (group === 'music' && (section === '1' || section === '2')) return segments.slice(0, 1);
+    if (group === 'characters' && (section === 'edit' || section === 'memories') &&
+        draft.people.some(person => person.id === id)) return segments.slice(0, 2);
+  } else {
+    if (group === 'scenes' && section === 'participants' &&
+        draft.scenes.some(scene => scene.id === id)) return segments.slice(0, 2);
+    if (group === 'characters' && section === 'entries' &&
+        draft.people.some(person => person.id === id)) return segments.slice(0, 2);
+  }
+
+  return segments;
+}
+
 export function MasterParty({ draft, segments, refresh }: {
   draft: Draft; segments: string[]; refresh: () => Promise<void>;
 }) {
