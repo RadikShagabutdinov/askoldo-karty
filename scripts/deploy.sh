@@ -54,7 +54,7 @@ echo "==> Деплой $ref на VPS"
 ssh -o BatchMode=yes -o ServerAliveInterval=30 -- "$prod_ssh" \
   "bash -s -- $(printf '%q ' "$deploy_path" "$ref" "$backup" "$health_url")" <<'REMOTE'
 set -euo pipefail
-umask 077
+umask 022
 export GIT_TERMINAL_PROMPT=0
 
 cd "$1"
@@ -105,12 +105,14 @@ if [ "$backup" = true ]; then
   # При ошибке создания копии вернём существующий контейнер в работу.
   trap 'dc start app' EXIT
   trap 'exit 1' HUP INT TERM
+  umask 077
   mkdir -p rehearsal-backups
   bundle=$(mktemp -d "rehearsal-backups/prod-$(date +%Y-%m-%d-%H%M%S)-XXXXXX")
   echo "==> Резервная копия: $bundle"
   dc exec -T postgres pg_dump -U askoldo -d askoldo -Fc > "$bundle/postgres.dump"
   dc run --rm --no-deps -T --entrypoint tar app -C /app/media -cf - . > "$bundle/media.tar"
   (cd "$bundle" && openssl dgst -sha256 -r postgres.dump media.tar > SHA256SUMS)
+  umask 022
   trap - EXIT HUP INT TERM
 fi
 
