@@ -1,28 +1,31 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Ellipsis } from 'lucide-react';
 import { Popover } from 'radix-ui';
+import { ChangeMasterPassword } from '../features/change-master-password';
 import { ResetParty } from '../features/reset-party';
 import { useStartParty } from '../features/start-party';
 import { Button, Message } from '../shared/ui';
 
-export function PartyControls({ run, started, tab, refresh, trigger }: {
+export function PartyControls({ run, started, tab, refresh, trigger, onPasswordChanged }: {
   run: number;
   started: boolean;
   tab: string;
   refresh: () => Promise<void>;
   trigger: RefObject<HTMLButtonElement | null>;
+  onPasswordChanged: (changed: boolean) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
-  const openingReset = useRef(false);
+  const [dialog, setDialog] = useState<'reset' | 'password' | null>(null);
+  const openingDialog = useRef(false);
   const { start, busy, retry, error, incomplete } = useStartParty(run, refresh);
 
   useEffect(() => { setMenuOpen(false); }, [started, tab]);
 
-  function openReset() {
-    openingReset.current = true;
+  function openDialog(next: 'reset' | 'password') {
+    openingDialog.current = true;
     setMenuOpen(false);
-    setResetOpen(true);
+    setDialog(next);
+    if (next === 'password') onPasswordChanged(false);
   }
 
   return <>
@@ -36,12 +39,12 @@ export function PartyControls({ run, started, tab, refresh, trigger }: {
       <Popover.Portal>
         <Popover.Content className="cabinet-controls-menu" aria-label="Управление партией"
           align="end" sideOffset={8} collisionPadding={12} onCloseAutoFocus={event => {
-            if (!openingReset.current) return;
+            if (!openingDialog.current) return;
             // The confirmation dialog takes focus when it opens.
             event.preventDefault();
-            openingReset.current = false;
+            openingDialog.current = false;
           }}>
-          {started ? <Button variant="secondary" onClick={openReset}>Сбросить прогресс</Button> : <>
+          {started ? <Button variant="secondary" onClick={() => openDialog('reset')}>Сбросить прогресс</Button> : <>
             <Button aria-disabled={busy} onClick={start}>
               {busy ? 'Запускаем…' : retry ? 'Повторить' : 'Начать партию'}
             </Button>
@@ -50,10 +53,14 @@ export function PartyControls({ run, started, tab, refresh, trigger }: {
               № {person.number} · {person.fields.join(', ')}
             </li>)}</ul>}
           </>}
+          <Button variant="secondary" onClick={() => openDialog('password')}>Сменить пароль</Button>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
-    {started && <ResetParty run={run} refresh={refresh} open={resetOpen} onOpenChange={setResetOpen}
+    {started && <ResetParty run={run} refresh={refresh} open={dialog === 'reset'}
+      onOpenChange={next => setDialog(next ? 'reset' : null)}
       restoreFocus={() => trigger.current?.focus()} />}
+    <ChangeMasterPassword open={dialog === 'password'} onOpenChange={next => setDialog(next ? 'password' : null)}
+      onChanged={() => onPasswordChanged(true)} restoreFocus={() => trigger.current?.focus()} />
   </>;
 }

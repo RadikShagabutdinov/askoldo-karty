@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env --import tsx server/migrate.ts",
     "admin:setup": "node --env-file-if-exists=.env --import tsx server/setup.ts",
+    "admin:reset-password": "node --env-file-if-exists=.env --import tsx server/setup.ts --reset-password",
     "test:api": "node --import tsx --test server/test/api.test.ts"
   },
   "dependencies": {

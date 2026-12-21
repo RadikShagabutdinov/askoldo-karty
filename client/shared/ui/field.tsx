@@ -12,14 +12,15 @@ function LabeledField({ id, label, error, children }: { id: string; label: strin
   </ShadcnField>;
 }
 
-export type FieldProps = ComponentProps<'input'> & { label: string; error?: string };
+export type FieldProps = ComponentProps<'input'> & { label: string; error?: string; inputAction?: ReactNode };
 
-export function Field({ label, error, id: suppliedId, 'aria-describedby': describedBy, ...input }: FieldProps) {
+export function Field({ label, error, inputAction, id: suppliedId, 'aria-describedby': describedBy, ...input }: FieldProps) {
   const generatedId = useId();
   const id = suppliedId ?? generatedId;
   const description = error ? [describedBy, id + '-error'].filter(Boolean).join(' ') : describedBy;
+  const control = <Input {...input} id={id} aria-invalid={error ? true : input['aria-invalid']} aria-describedby={description} />;
   return <LabeledField id={id} label={label} error={error}>
-    <Input {...input} id={id} aria-invalid={error ? true : input['aria-invalid']} aria-describedby={description} />
+    {inputAction ? <div className="field-input-action">{control}{inputAction}</div> : control}
   </LabeledField>;
 }
 

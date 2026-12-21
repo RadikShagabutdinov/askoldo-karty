@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -11,10 +12,9 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   t.after(async () => {
     try { await closeConnection?.(); } finally { stopDatabase(); }
   });
-  const { db, connection, master } = await import('../shared/db');
+  const { db, connection } = await import('../shared/db');
   closeConnection = () => connection.end({ timeout: 5 });
   const { createApp } = await import('../app');
-  const { hashCode } = await import('../shared/codes');
   await migrate(db, { migrationsFolder: './drizzle' });
   const app = createApp();
 
@@ -37,7 +37,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   const closeScene = draft + '/scenes/' + scene + '/close';
   const closedSceneEntry = { id: scene, kind: 'scene', name: 'У окна', hint: 'Вспомните окно', itemNumber: null };
   const secondSceneEntry = { ...closedSceneEntry, hint: 'Вспомните разговор' };
-  const masterCode = 'test-master-code';
+  const masterCode = 'карта';
+  const recoveredCode = 'сцена';
   const playerCode = 'test-player-code';
   const pin = '0042';
   let masterCookie = '';
@@ -79,7 +80,9 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'x'.repeat(4096) })
     })).status, 413);
     await request('/api/login', 503, { code: masterCode });
-    await db.insert(master).values({ codeHash: await hashCode(masterCode) });
+    const invalidSetup = spawnSync('npm', ['run', 'admin:setup'], { input: 'коро\n', encoding: 'utf8' });
+    assert.equal(invalidSetup.status, 1, invalidSetup.stderr);
+    execFileSync('npm', ['run', 'admin:setup'], { input: masterCode + '\n', encoding: 'utf8' });
     masterCookie = session((await request('/api/login', 204, { code: masterCode })).response, '__Host-askoldo_session');
     assert.deepEqual((await request(cabinet, 200, undefined, masterCookie)).json, { title: 'Кабинет мастера' });
     for (let index = 0; index < 4; index++) await request('/api/login', 401, { code: 'wrong' });
@@ -263,6 +266,71 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await checkMediaContract(app, masterCookie, json.run);
   });
 
+  await t.test('Смена и восстановление пароля мастера', async () => {
+    const password = '/api/admin/password';
+    const newCode = 'игрок';
+    const change = { currentCode: masterCode, newCode };
+    await connection`update master set window_start = now() - interval '61 seconds'`;
+    const secondCookie = session((await request('/api/login', 204, { code: masterCode })).response, '__Host-askoldo_session');
+    const beforeParty = (await request(draft, 200, undefined, masterCookie)).json;
+    const beforeCard = (await request(player + '/card', 200, undefined, playerCookie)).json;
+    const [before] = await connection<{ code_hash: string }[]>`select code_hash from master`;
+    await request(password, 401, change);
+    await request(password, 401, change, playerCookie);
+    await request(password, 400, {}, masterCookie);
+    await request(password, 413, { ...change, newCode: 'x'.repeat(4096) }, masterCookie);
+    for (const invalid of ['коро', '           x', 'x'.repeat(257), 'with\nnew-line', masterCode]) {
+      await request(password, 400, { ...change, newCode: invalid }, masterCookie);
+    }
+    for (let index = 0; index < 4; index++) {
+      await request(password, 422, { ...change, currentCode: 'wrong' }, masterCookie);
+    }
+    assert.equal((await request(password, 429, change, masterCookie)).response.headers.get('Retry-After'), '60');
+    await request('/api/login', 429, { code: masterCode });
+    assert.equal((await connection`select code_hash from master`)[0].code_hash, before.code_hash);
+    await request(cabinet, 200, undefined, secondCookie);
+
+    await connection`update master set window_start = now() - interval '61 seconds'`;
+    const post = (path: string, body: object, cookie?: string) => app.request(path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) },
+      body: JSON.stringify(body)
+    });
+    const [changed, repeated, oldLogin] = await Promise.all([
+      post(password, change, masterCookie),
+      post(password, change, masterCookie),
+      post('/api/login', { code: masterCode })
+    ]);
+    const statuses = [changed.status, repeated.status];
+    assert.equal(statuses.filter(status => status === 204).length, 1);
+    assert.ok(statuses.every(status => [204, 409, 422].includes(status)));
+    assert.ok(oldLogin.status === 204 || oldLogin.status === 401);
+    if (oldLogin.status === 204) {
+      await request(cabinet, 401, undefined, session(oldLogin, '__Host-askoldo_session'));
+    }
+    await request(cabinet, 200, undefined, masterCookie);
+    await request(cabinet, 401, undefined, secondCookie);
+    await request('/api/login', 401, { code: masterCode });
+    const changedCookie = session((await request('/api/login', 204, { code: newCode })).response, '__Host-askoldo_session');
+    const [after] = await connection<{ code_hash: string }[]>`select code_hash from master`;
+    assert.match(after.code_hash, /^scrypt-v1\$/);
+    assert.notEqual(after.code_hash, before.code_hash);
+
+    const invalidReset = spawnSync('npm', ['run', 'admin:reset-password'], { input: 'коро\n', encoding: 'utf8' });
+    assert.equal(invalidReset.status, 1, invalidReset.stderr);
+    await request(cabinet, 200, undefined, changedCookie);
+    execFileSync('npm', ['run', 'admin:setup'], { input: 'ignored-setup-code\n', encoding: 'utf8' });
+    assert.equal((await connection`select code_hash from master`)[0].code_hash, after.code_hash);
+    execFileSync('npm', ['run', 'admin:reset-password'], { input: recoveredCode + '\n', encoding: 'utf8' });
+    await request(cabinet, 401, undefined, masterCookie);
+    await request(cabinet, 401, undefined, changedCookie);
+    await request('/api/login', 401, { code: newCode });
+    masterCookie = session((await request('/api/login', 204, { code: recoveredCode })).response, '__Host-askoldo_session');
+    assert.deepEqual((await request(draft, 200, undefined, masterCookie)).json, beforeParty);
+    assert.deepEqual((await request(player + '/card', 200, undefined, playerCookie)).json, beforeCard);
+    assert.deepEqual((await request(draft + '/characters/' + person + '/code', 200, undefined, masterCookie)).json,
+      { code: playerCode });
+  });
+
   await t.test('Выход и истёкшие сеансы', async () => {
     const left = await request(player + '/logout', 204, {}, playerCookie);
     assert.match(left.response.headers.get('Set-Cookie') ?? '', /^__Host-askoldo_player=;/);
@@ -273,7 +341,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await request(logout, 204, {}, masterCookie);
     await request(cabinet, 401, undefined, masterCookie);
     await connection`update master set window_start = now() - interval '61 seconds'`;
-    const newCookie = session((await request('/api/login', 204, { code: masterCode })).response, '__Host-askoldo_session');
+    const newCookie = session((await request('/api/login', 204, { code: recoveredCode })).response, '__Host-askoldo_session');
     await connection`update master_session set expires_at = now() - interval '1 second'`;
     await request(cabinet, 401, undefined, newCookie);
   });

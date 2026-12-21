@@ -1,10 +1,15 @@
-import { and, eq, gt, lte, sql } from 'drizzle-orm';
-import { verifyCode } from '../../shared/codes';
+import { and, eq, gt, lte, ne, sql } from 'drizzle-orm';
+import { hashCode, verifyCode } from '../../shared/codes';
 import { db, master, sessions } from '../../shared/db';
 import { ApiError } from '../../shared/http';
 import { createToken, isSessionToken, sessionSeconds, tokenHash } from './session';
 
-export async function loginMaster(code: string) {
+export function isValidMasterCode(code: unknown): code is string {
+  return typeof code === 'string' && code.trim().length >= 5 &&
+    code.length <= 256 && !/[\r\n]/.test(code);
+}
+
+async function reserveMasterAttempt() {
   // Reserve the attempt in PostgreSQL before the expensive hash check.
   // Concurrent requests and server restarts share the same one-minute window.
   const newWindow = sql`${master.windowStart} <= now() - interval '1 minute'`;
@@ -19,18 +24,61 @@ export async function loginMaster(code: string) {
     }
     throw new ApiError(429, 'Слишком много попыток. Попробуйте через минуту.', 60);
   }
-  if (!await verifyCode(code, account.hash)) {
-    throw new ApiError(401, 'Неверный код мастера. Проверьте ввод.');
-  }
+  return account.hash;
+}
+
+export async function loginMaster(code: string) {
+  const hash = await reserveMasterAttempt();
+  const denied = () => { throw new ApiError(401, 'Неверный код мастера. Проверьте ввод.'); };
+  if (!await verifyCode(code, hash)) return denied();
+
   const token = createToken();
-  await db.transaction(async tx => {
+  const saved = await db.transaction(async tx => {
+    const [current] = await tx.select({ id: master.singleton }).from(master)
+      .where(eq(master.codeHash, hash)).for('update');
+    if (!current) return false;
     await tx.delete(sessions).where(lte(sessions.expiresAt, sql`now()`));
     await tx.insert(sessions).values({
       tokenHash: tokenHash(token),
       expiresAt: sql`now() + ${sessionSeconds} * interval '1 second'`
     });
+    return true;
   });
+  if (!saved) return denied();
   return token;
+}
+
+export async function changeMasterCode(token: string | undefined, currentCode: string, newCode: string) {
+  const ended = () => { throw new ApiError(401, 'Сеанс завершён. Войдите ещё раз.'); };
+  if (!isSessionToken(token)) return ended();
+
+  const hash = await reserveMasterAttempt();
+  if (!await verifyCode(currentCode, hash)) {
+    throw new ApiError(422, 'Неверный текущий пароль. Проверьте ввод.');
+  }
+  const newHash = await hashCode(newCode);
+  await db.transaction(async tx => {
+    // Serialize password changes and the final session creation in loginMaster.
+    const [account] = await tx.select({ hash: master.codeHash }).from(master).for('update');
+    const [active] = await tx.select({ id: sessions.tokenHash }).from(sessions)
+      .where(and(eq(sessions.tokenHash, tokenHash(token)), gt(sessions.expiresAt, sql`now()`))).for('update');
+    if (!active) return ended();
+    if (account?.hash !== hash) {
+      throw new ApiError(409, 'Пароль уже изменился. Проверьте текущий пароль.');
+    }
+    await tx.update(master).set({ codeHash: newHash, attempts: 0, windowStart: sql`now()` });
+    await tx.delete(sessions).where(ne(sessions.tokenHash, active.id));
+  });
+}
+
+export async function resetMasterCode(code: string) {
+  const hash = await hashCode(code);
+  await db.transaction(async tx => {
+    const [account] = await tx.update(master).set({ codeHash: hash, attempts: 0, windowStart: sql`now()` })
+      .returning({ id: master.singleton });
+    if (!account) throw new Error('Учётная запись мастера не настроена. Выполните npm run admin:setup.');
+    await tx.delete(sessions);
+  });
 }
 
 export async function hasMasterSession(token: string | undefined) {

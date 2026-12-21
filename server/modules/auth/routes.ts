@@ -2,7 +2,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { PartyContext } from '../../shared/http/party-context';
-import { hasMasterSession, loginMaster, logoutMaster } from './master-session';
+import { changeMasterCode, hasMasterSession, isValidMasterCode, loginMaster, logoutMaster } from './master-session';
 import { listLoginNumbers, loginPlayer, logoutPlayer } from './player-session';
 import { isSessionToken, masterSessionName, playerSessionName, sessionOptions, sessionSeconds } from './session';
 
@@ -29,6 +29,22 @@ export const masterAuthRoutes = new Hono()
   .post('/admin/logout', async c => {
     await logoutMaster(getCookie(c, masterSessionName)!);
     deleteCookie(c, masterSessionName, sessionOptions);
+    return c.body(null, 204);
+  })
+  .post('/admin/password', bodyLimit({ maxSize: 4096,
+    onError: c => c.json({ error: 'Слишком большой запрос.' }, 413)
+  }), async c => {
+    const body = await c.req.json().catch(() => null);
+    if (typeof body?.currentCode !== 'string' || !body.currentCode.length || body.currentCode.length > 256) {
+      return c.json({ error: 'Введите текущий пароль.' }, 400);
+    }
+    if (!isValidMasterCode(body.newCode)) {
+      return c.json({ error: 'Введите новый пароль длиной от 5 до 256 символов в одну строку.' }, 400);
+    }
+    if (body.currentCode === body.newCode) {
+      return c.json({ error: 'Новый пароль должен отличаться от текущего.' }, 400);
+    }
+    await changeMasterCode(getCookie(c, masterSessionName), body.currentCode, body.newCode);
     return c.body(null, 204);
   });
 

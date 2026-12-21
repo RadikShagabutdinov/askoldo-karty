@@ -64,6 +64,9 @@ form { display: grid; gap: 1rem; margin-top: 1.5rem; }
 .field [aria-invalid="true"] { border-color: var(--error); }
 .field [data-slot="input"]::file-selector-button { height: auto; margin-inline-end: .5rem; cursor: pointer; }
 .field [data-slot="field-error"] { font-size: .875rem; color: var(--error); }
+.field-input-action { position: relative; }
+.field-input-action [data-slot="input"] { padding-inline-end: 3.25rem; }
+.password-masked { -webkit-text-security: disc; }
 .game-button {
   height: auto; min-height: 46px; padding: .7rem 1rem; font: inherit; white-space: normal; text-align: center;
   border: 1px solid #d4edff; border-radius: 2rem; background: linear-gradient(167deg, #ddf1ff, #9cc9f3);
@@ -78,6 +81,11 @@ form { display: grid; gap: 1rem; margin-top: 1.5rem; }
 }
 .game-button[data-variant="ghost"] { font-weight: 400; }
 .game-button[data-variant="link"] { justify-content: flex-start; text-align: start; text-decoration: underline; }
+.field-input-action .password-visibility {
+  position: absolute; inset-inline-end: .125rem; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: .45rem;
+}
+.password-visibility svg { width: 1.2rem; height: 1.2rem; }
 .game-button.back { padding-inline: 0; font-weight: 400; }
 main > button.game-button { margin-top: 1rem; }
 a, button { -webkit-tap-highlight-color: transparent; }
@@ -250,6 +258,7 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   font-size: .875rem;
 }
 .cabinet-controls-menu > .game-button { width: 100%; min-height: 44px; padding: .5rem .75rem; }
+.cabinet-controls-menu > .game-button:not(:first-child) { margin-top: .5rem; }
 .cabinet-controls-menu ul { margin: .5rem 0 0; padding-inline-start: 1.375rem; color: var(--soft); }
 .cabinet-tabs, .access-tabs {
   position: relative;
@@ -420,6 +429,8 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .confirmation-description { font: inherit; overflow-wrap: anywhere; }
 .confirmation-description > p:first-child { margin-top: .85rem; }
 .confirmation-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
+.password-form { margin-top: .85rem; gap: .75rem; }
+.password-form .confirmation-actions { margin-top: 0; }
 @media (prefers-contrast: more) {
   .confirmation-dialog { border-color: var(--soft); }
   .confirmation-description { color: var(--ink); }

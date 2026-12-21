@@ -1,9 +1,10 @@
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
+import { isValidMasterCode, resetMasterCode } from './modules/auth';
 import { hashCode } from './shared/codes';
 import { connection, db, master } from './shared/db';
 
-async function readCode() {
+async function readCode(resetPassword: boolean) {
   if (!process.stdin.isTTY) {
     const chunks: Buffer[] = [];
     for await (const chunk of process.stdin) chunks.push(chunk);
@@ -12,7 +13,7 @@ async function readCode() {
   const silent = new Writable({ write(_chunk, _encoding, done) { done(); } });
   const input = createInterface({ input: process.stdin, output: silent, terminal: true });
   try {
-    process.stderr.write('Код мастера (не менее 12 символов, ввод скрыт): ');
+    process.stderr.write((resetPassword ? 'Новый код мастера' : 'Код мастера') + ' (не менее 5 символов, ввод скрыт): ');
     const code = await input.question('');
     process.stderr.write('\nПовторите код: ');
     if (code !== await input.question('')) throw new Error('Коды различаются.');
@@ -23,14 +24,23 @@ async function readCode() {
   }
 }
 
-async function setup() {
-  if ((await db.select({ exists: master.singleton }).from(master)).length) {
+async function setup(resetPassword: boolean) {
+  const configured = Boolean((await db.select({ exists: master.singleton }).from(master)).length);
+  if (configured && !resetPassword) {
     console.log('Учётная запись мастера уже настроена.');
     return;
   }
-  const code = await readCode();
-  if (code.trim().length < 12 || code.length > 256 || /[\r\n]/.test(code)) {
-    throw new Error('Введите код длиной от 12 до 256 символов в одну строку.');
+  if (!configured && resetPassword) {
+    throw new Error('Учётная запись мастера не настроена. Выполните npm run admin:setup.');
+  }
+  const code = await readCode(resetPassword);
+  if (!isValidMasterCode(code)) {
+    throw new Error('Введите код длиной от 5 до 256 символов в одну строку.');
+  }
+  if (resetPassword) {
+    await resetMasterCode(code);
+    console.log('Код мастера обновлён. Все сеансы мастера завершены.');
+    return;
   }
   const rows = await db.insert(master).values({ codeHash: await hashCode(code) })
     .onConflictDoNothing().returning({ created: master.singleton });
@@ -38,7 +48,7 @@ async function setup() {
 }
 
 try {
-  await setup();
+  await setup(process.argv[2] === '--reset-password');
 } finally {
   await connection.end();
 }

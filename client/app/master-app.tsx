@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CirclePlay, Clock3, FilePenLine } from 'lucide-react';
 import { Tabs } from 'radix-ui';
 import { masterPartyApi, masterRequest, type Draft } from '../entities/game';
@@ -35,6 +35,7 @@ function Cabinet({ route, logout, leaving, notice }: {
   const url = route.legacyId ? '/api/admin/parties/' + encodeURIComponent(route.legacyId) : masterPartyApi;
   const load = useCallback(() => masterRequest<Draft>(url), [url]);
   const { value: draft, error, refresh } = useRefresh(load, draft => Boolean(draft.startedAt));
+  const [passwordChanged, setPasswordChanged] = useState(false);
   const [group, id, section] = segments;
   const draftScene = Boolean(draft && !draft.startedAt && group === 'scenes' && section === 'participants' &&
     draft.scenes.some(scene => scene.id === id));
@@ -64,7 +65,8 @@ function Cabinet({ route, logout, leaving, notice }: {
           <div className="cabinet-toolbar-actions">
             <GameExit logout={logout} leaving={leaving} />
             {draft && !isDetail && <PartyControls key={draft.run} run={draft.run}
-              started={Boolean(draft.startedAt)} tab={activeTab} refresh={refresh} trigger={controlsTrigger} />}
+              started={Boolean(draft.startedAt)} tab={activeTab} refresh={refresh} trigger={controlsTrigger}
+              onPasswordChanged={setPasswordChanged} />}
           </div>
         </div>
         {draft && <Tabs.List className="cabinet-tabs" aria-label="Разделы кабинета" {...swipe}>
@@ -75,6 +77,7 @@ function Cabinet({ route, logout, leaving, notice }: {
     </header>
     <main className="cabinet-main">
       {notice && <Message className="cabinet-feedback glass-surface">{notice}</Message>}
+      {passwordChanged && <Message role="status" className="cabinet-feedback glass-surface">Пароль успешно изменён</Message>}
       {error && <div className="cabinet-feedback glass-surface"><ConnectionMessage message={error} retry={refresh}>
         {!draft && route.legacyId && <Back path="/">К партии</Back>}
       </ConnectionMessage></div>}

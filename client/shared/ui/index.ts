@@ -1,5 +1,6 @@
 export { Button } from './button';
 export { Field, Area, SelectField, type FieldProps } from './field';
+export { PasswordField } from './password-field';
 export { ActionLink, Back, ListItem, Row } from './navigation';
 export { SubmitForm } from './submit-form';
 export { ConnectionMessage } from './connection-message';
