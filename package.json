@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "tsc --noEmit && vite build",
+    "deploy": "bash scripts/deploy.sh",
     "typecheck": "tsc --noEmit",
     "start": "node --env-file-if-exists=.env --import tsx server/index.ts",
     "db:generate": "drizzle-kit generate",

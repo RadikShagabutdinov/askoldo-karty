@@ -2,6 +2,8 @@
 node_modules/
 dist/
 .env
+/.env.prod
+/.env.prod.local
 /.master-code
 .DS_Store
 /private-media/
