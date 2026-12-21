@@ -39,6 +39,7 @@ fi
 prod_ssh="${PROD_SSH:?Укажите PROD_SSH в .env.prod.local}"
 deploy_path="${PROD_DEPLOY_PATH:?Укажите PROD_DEPLOY_PATH в .env.prod.local}"
 health_url="${PROD_HEALTH_URL:?Укажите PROD_HEALTH_URL в .env.prod.local}"
+node_image="${PROD_NODE_IMAGE:-public.ecr.aws/docker/library/node:22-alpine}"
 
 if [ "$push" = true ] && [ "$ref" = main ]; then
   if [ "$(git -C "$root" branch --show-current)" != main ] ||
@@ -52,7 +53,7 @@ fi
 
 echo "==> Деплой $ref на VPS"
 ssh -o BatchMode=yes -o ServerAliveInterval=30 -- "$prod_ssh" \
-  "bash -s -- $(printf '%q ' "$deploy_path" "$ref" "$backup" "$health_url")" <<'REMOTE'
+  "bash -s -- $(printf '%q ' "$deploy_path" "$ref" "$backup" "$health_url" "$node_image")" <<'REMOTE'
 set -euo pipefail
 umask 022
 export GIT_TERMINAL_PROMPT=0
@@ -61,6 +62,7 @@ cd "$1"
 ref=$2
 backup=$3
 health_url=$4
+node_image=$5
 
 exec 9>"$(git rev-parse --git-path askoldo-deploy.lock)"
 if ! flock -n 9; then
@@ -95,7 +97,7 @@ git --no-pager log -1 --oneline
 
 echo '==> Сборка образа'
 dc config --quiet
-dc build app
+dc build --build-arg "NODE_IMAGE=$node_image" app
 dc up -d --wait postgres
 
 echo '==> Остановка приложения'
