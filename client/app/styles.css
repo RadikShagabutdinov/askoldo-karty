@@ -202,7 +202,7 @@ section > h2 + .game-button { margin-block: .7rem; }
 }
 @media (max-height: 620px) {
   .player-pin { gap: .6rem; margin-top: .85rem; }
-  .player-pin-keypad { max-width: 14rem; }
+  .player-pin-keypad { max-width: 13rem; }
 }
 .game-toolbar .game-button {
   min-height: 44px;
