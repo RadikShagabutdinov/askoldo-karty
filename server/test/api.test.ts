@@ -42,7 +42,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   const sceneOpenPath = (sceneId: string) => draft + '/scenes/' + sceneId + '/open';
   const openScene = sceneOpenPath(scene);
   const closeScene = draft + '/scenes/' + scene + '/close';
-  const closedSceneEntry = { id: scene, kind: 'scene', name: 'У окна', hint: 'Вспомните окно', itemNumber: null };
+  const closedSceneEntry = { id: scene, kind: 'scene', name: 'У окна', hint: 'Вспомните окно', itemNumber: null, viewedAt: null };
   const secondSceneEntry = { ...closedSceneEntry, hint: 'Вспомните разговор' };
   const masterCode = 'карта';
   const recoveredCode = 'сцена';
@@ -80,6 +80,11 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   async function memoryViewedAt(id: string) {
     const { json } = await request(draft, 200, undefined, masterCookie);
     return json.memories.find((memory: { id: string }) => memory.id === id).viewedAt;
+  }
+
+  async function playerViewedAt(id: string, cookie = playerCookie) {
+    const { json } = await request(player + '/card', 200, undefined, cookie);
+    return json.entries.find((entry: { id: string }) => entry.id === id).viewedAt;
   }
 
   async function sceneViewedAt(characterId: string) {
@@ -241,8 +246,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal(later.entries.find((entry: { id: string }) => entry.id === secondLater).body, 'Второй текст');
     const { json } = await request(player + '/card', 200, undefined, playerCookie);
     assert.deepEqual(json, { status: 'started', run: 1, number: '7', qualities: firstQualities, completionNotice: null, entries: [
-      { id: free, kind: 'free', name: 'Мелодия', hint: '', itemNumber: null, body: 'Свободный текст', viewVersion: 1 },
-      { id: item, kind: 'item', name: 'Ключ', hint: 'Под столом', itemNumber: '9' },
+      { id: free, kind: 'free', name: 'Мелодия', hint: '', itemNumber: null, body: 'Свободный текст', viewVersion: 1, viewedAt: null },
+      { id: item, kind: 'item', name: 'Ключ', hint: 'Под столом', itemNumber: '9', viewedAt: null },
       closedSceneEntry
     ] });
   });
@@ -263,11 +268,13 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await Promise.all([request(view, 204, receipt, playerCookie), request(view, 204, receipt, playerCookie)]);
     const viewedAt = await memoryViewedAt(free);
     assert.ok(Number.isFinite(Date.parse(viewedAt)));
+    assert.equal(await playerViewedAt(free), viewedAt);
     await request(view, 204, receipt, playerCookie);
     assert.equal(await memoryViewedAt(free), viewedAt);
     const edit = draft + '/characters/' + person + '/entries/memory/' + free;
     await request(edit, 200, { ...receipt, hint: '', body: 'Исправленный свободный текст' }, masterCookie);
     assert.equal(await memoryViewedAt(free), viewedAt);
+    assert.equal(await playerViewedAt(free), viewedAt);
     await request(view, 409, receipt, playerCookie);
     await request(view, 204, { ...receipt, version: 2 }, playerCookie);
     assert.equal(await memoryViewedAt(free), viewedAt);
@@ -335,8 +342,11 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await request(viewScene, 204, closing, playerCookie);
     assert.ok(Number.isFinite(Date.parse(await sceneViewedAt(person))));
     assert.equal(await sceneViewedAt(secondMember), null);
+    assert.equal(await playerViewedAt(scene), await sceneViewedAt(person));
+    assert.equal(await playerViewedAt(scene, secondCookie), null);
     await request(viewScene, 204, closing, secondCookie);
     assert.ok(Number.isFinite(Date.parse(await sceneViewedAt(secondMember))));
+    assert.equal(await playerViewedAt(scene, secondCookie), await sceneViewedAt(secondMember));
 
     const closures = await Promise.all([
       request(closeScene, 200, closing, masterCookie), request(closeScene, 200, closing, masterCookie)
@@ -413,9 +423,11 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     const { json } = await request(player + '/card', 200, undefined, playerCookie);
     assert.equal(json.entries[1].body, first.json.body);
     assert.equal(json.entries[1].viewVersion, receipt.version);
+    assert.equal(json.entries[1].viewedAt, null);
     assert.equal(await memoryViewedAt(item), null);
     await request(viewItem, 204, receipt, playerCookie);
     assert.ok(Number.isFinite(Date.parse(await memoryViewedAt(item))));
+    assert.equal(await playerViewedAt(item), await memoryViewedAt(item));
   });
 
   await t.test('Завершение памяти, системное сообщение и отметка мастера', async () => {

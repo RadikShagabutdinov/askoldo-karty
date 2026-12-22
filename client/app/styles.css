@@ -433,6 +433,7 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 }
 .memory-type-icon { width: 1.4rem; height: 1.4rem; stroke-width: 1.65; }
 .memory-lock { position: absolute; inset: .45rem .45rem auto auto; width: .8rem; height: .8rem; stroke-width: 1.65; }
+.memory-viewed { position: absolute; inset: .45rem .45rem auto auto; width: 1rem; height: 1rem; stroke-width: 2.5; }
 .glass-surface, .game-toolbar .game-button {
   border: 1px solid var(--glass-edge);
   background: var(--surface);

@@ -1,6 +1,6 @@
-import { BookText, Box, Clapperboard, Lock, Music2 } from 'lucide-react';
+import { BookText, Box, Check, Clapperboard, Lock, Music2 } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { Availability, entryKey, entryTitle, type Card } from '@/entities/game';
+import { entryKey, entryTitle, type Card } from '@/entities/game';
 import { Item } from '@/shared/ui';
 
 const memoryTypes = {
@@ -28,6 +28,7 @@ export function PlayerCardPage({ card }: { card: Exclude<Card, { status: 'waitin
       {card.entries.length ? <ul className="memory-grid" role="list">{card.entries.map(item => {
         const key = entryKey(item);
         const available = item.body !== undefined;
+        const viewed = available && Boolean(item.viewedAt);
         const { label, Icon } = memoryTypes[item.kind];
         const shortTitle = item.kind === 'item' ? '№ ' + item.itemNumber : label + ' ' + ++counts[item.kind];
         return <li key={key}>
@@ -36,7 +37,8 @@ export function PlayerCardPage({ card }: { card: Exclude<Card, { status: 'waitin
               <Icon className="memory-type-icon" aria-hidden="true" />
               <span>{shortTitle}</span>
               {!available && <Lock className="memory-lock" aria-hidden="true" />}
-              <span className="sr-only">. {entryTitle(item)}. <Availability available={available} /></span>
+              {viewed && <Check className="memory-viewed" aria-hidden="true" />}
+              <span className="sr-only">. {entryTitle(item)}. {!available ? 'Закрыто' : viewed ? 'Прочитано' : 'Доступно, не прочитано'}</span>
             </a>
           </Item>
         </li>;

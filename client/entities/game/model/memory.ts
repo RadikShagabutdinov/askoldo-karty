@@ -4,7 +4,7 @@ export type Memory = { id: string; characterId: string; kind: 'item' | 'free' | 
 
 export type PlayerEntry = {
   id: string; kind: 'free' | 'item' | 'scene' | 'music'; name: string; hint: string;
-  itemNumber: string | null; body?: string; image?: string; viewVersion?: number;
+  itemNumber: string | null; viewedAt: string | null; body?: string; image?: string; viewVersion?: number;
 };
 
 export function entryKey(entry: PlayerEntry) { return entry.kind + '/' + entry.id; }

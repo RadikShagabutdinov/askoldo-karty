@@ -17,6 +17,7 @@ export function readCard(partyId: string, token: string) {
       hint: sql<string>`case when ${locked} and not (${memoryAvailable}) then '' else ${memories.hint} end`,
       itemNumber: memories.itemNumber,
       image: sql<string | null>`case when ${memoryAvailable} then ${memories.imageFile} end`,
+      viewedAt: memories.viewedAt,
       viewVersion: memories.version,
       body: sql<string | null>`case when ${memoryAvailable} then ${memories.body} end`
     }).from(memories).where(eq(memories.characterId, person.id))
@@ -25,6 +26,7 @@ export function readCard(partyId: string, token: string) {
       id: scenes.id, name: scenes.name, hint: sql<string>`case when ${locked} then '' else ${sceneMembers.hint} end`,
       quality: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.quality} end`,
       image: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.imageFile} end`,
+      viewedAt: sceneMembers.viewedAt,
       viewVersion: scenes.version,
       body: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.body} end`
     }).from(sceneMembers)
@@ -38,7 +40,9 @@ export function readCard(partyId: string, token: string) {
       entries: [
         ...entries,
         ...assigned.map(({ quality, ...entry }) => ({ ...entry, kind: 'scene' as const, itemNumber: null }))
-      ].map(({ body, image, viewVersion, ...entry }) => body === null ? entry : { ...entry, body, viewVersion, ...(image && { image }) })
+      ].map(({ body, image, viewVersion, viewedAt, ...entry }) => body === null
+        ? { ...entry, viewedAt: null }
+        : { ...entry, viewedAt, body, viewVersion, ...(image && { image }) })
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

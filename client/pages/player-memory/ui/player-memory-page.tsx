@@ -18,10 +18,9 @@ export function PlayerMemoryPage({ run, entry, introduction, refresh }: {
       pending = true;
       try {
         await viewEntry(kind, id, run, viewVersion);
-        if (!done) {
-          done = true;
-          void refresh();
-        }
+        done = true;
+        // Refresh even if the player has already returned to the map.
+        void refresh();
       } catch (error) {
         if (!(error instanceof PlayerConnectionError)) done = true;
       } finally {
