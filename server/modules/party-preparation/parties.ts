@@ -21,10 +21,10 @@ export function readParty(id: string) {
     const entries = await tx.select(memoryFields).from(memories)
       .innerJoin(characters, eq(memories.characterId, characters.id)).where(eq(characterParty, id))
       .orderBy(asc(memories.name), asc(memories.id));
-    const sceneList = await tx.select(sceneFields).from(scenes).where(eq(sceneParty, id)).orderBy(asc(scenes.name), asc(scenes.id));
+    const sceneList = await tx.select(sceneFields).from(scenes).where(eq(sceneParty, id)).orderBy(asc(scenes.position), asc(scenes.id));
     const members = await tx.select(memberFields).from(sceneMembers)
       .innerJoin(scenes, and(eq(scenes.id, sceneMembers.sceneId), eq(scenes.partyId, sceneMembers.partyId)))
-      .where(eq(memberParty, id)).orderBy(asc(scenes.name), asc(scenes.id), asc(sceneMembers.characterId));
+      .where(eq(memberParty, id)).orderBy(asc(scenes.position), asc(scenes.id), asc(sceneMembers.characterId));
     const locked = introductionLocked(party.startedAt);
     const baseOwners = new Set<string>();
     const entriesWithAccess = entries.map(memory => {

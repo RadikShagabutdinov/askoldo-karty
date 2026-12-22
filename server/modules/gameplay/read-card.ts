@@ -32,7 +32,7 @@ export function readCard(partyId: string, token: string) {
     }).from(sceneMembers)
       .innerJoin(scenes, and(eq(scenes.id, sceneMembers.sceneId), eq(scenes.partyId, sceneMembers.partyId)))
       .where(and(eq(sceneMembers.characterId, person.id), eq(sceneMembers.partyId, partyId)))
-      .orderBy(asc(scenes.name), asc(scenes.id));
+      .orderBy(asc(scenes.position), asc(scenes.id));
     return {
       status: locked ? 'intro' : 'started', run: person.run, number: person.number,
       completionNotice: !locked && person.memoryComplete ? { message: person.completionMessage, read: person.completionMessageRead } : null,

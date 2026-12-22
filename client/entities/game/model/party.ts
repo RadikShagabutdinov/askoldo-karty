@@ -2,7 +2,7 @@ import type { Character, Quality } from './character';
 import type { EditableEntry, Memory, PlayerEntry } from './memory';
 
 export type Party = { name: string; startedAt: string | null };
-export type Scene = { id: string; name: string; version: number; openedAt: string | null };
+export type Scene = { id: string; name: string; position: number; version: number; openedAt: string | null };
 export type Member = { characterId: string; sceneId: string; imageFile: string | null; hint: string; body: string; quality: string; version: number;
   viewedAt: string | null };
 export type Draft = Party & { introductionLocked: boolean; run: number; completionMessage: string; people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };

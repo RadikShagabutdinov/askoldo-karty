@@ -470,7 +470,66 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal(await isComplete(person), true);
   });
 
+  const sceneOrderPath = draft + '/scenes/order';
+  const readDraft = async () => (await request(draft, 200, undefined, masterCookie)).json;
+  const orderedSceneIds = (state: { scenes: { id: string }[] }) => state.scenes.map(entry => entry.id);
+
+  await t.test('Ручной порядок сцен, конфликты и сохранение прогресса', async () => {
+    const previousIds = orderedSceneIds(await readDraft());
+    const third = randomUUID();
+    const newScene = { id: third, run: 1, version: 0, name: 'А начало', members: [{ characterId: unassigned, hint: '', body: 'Фрагмент' }] };
+    await request(draft + '/scenes', 200, newScene, masterCookie);
+    const initialIds = [...previousIds, third];
+    assert.deepEqual(orderedSceneIds(await readDraft()), initialIds);
+    await request(sceneOrderPath, 409, { run: 1, previousIds, sceneIds: [...previousIds].reverse() }, masterCookie);
+    await request(draft + '/scenes', 200, { ...newScene, version: 1, name: 'А первая сцена' }, masterCookie);
+    const before = await readDraft();
+    assert.deepEqual(orderedSceneIds(before), initialIds);
+    assert.deepEqual(before.scenes.map((entry: { position: number }) => entry.position), [1, 2, 3]);
+    const beforeCard = (await request(player + '/card', 200, undefined, playerCookie)).json;
+    const beforeSecondCard = (await request(player + '/card', 200, undefined, otherCookie)).json;
+    const sceneIds = [initialIds[1], initialIds[0], third];
+    const data = { run: 1, previousIds: initialIds, sceneIds };
+    await request(sceneOrderPath, 401, data);
+    await request(sceneOrderPath, 401, data, playerCookie);
+    await request(sceneOrderPath, 400, { ...data, sceneIds: [initialIds[0], initialIds[0], third] }, masterCookie);
+    await request(sceneOrderPath, 400, { ...data, sceneIds: [initialIds[0], initialIds[1], randomUUID()] }, masterCookie);
+    await request(sceneOrderPath, 400, { ...data, sceneIds: [initialIds[0], initialIds[1]] }, masterCookie);
+    await request(sceneOrderPath, 409, { ...data, run: 2 }, masterCookie);
+    const alternate = [third, ...previousIds];
+    const concurrent = await Promise.all([sceneIds, alternate].map(ids => app.request(sceneOrderPath, {
+      method: 'POST', headers: { Cookie: masterCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...data, sceneIds: ids })
+    })));
+    assert.deepEqual(concurrent.map(response => response.status).sort(), [200, 409]);
+    const winner = orderedSceneIds(await readDraft());
+    assert.deepEqual(winner, concurrent[0].status === 200 ? sceneIds : alternate);
+    await request(sceneOrderPath, 200, { ...data, previousIds: winner }, masterCookie);
+    assert.deepEqual((await request(sceneOrderPath, 200, data, masterCookie)).json, { sceneIds });
+    const after = await readDraft();
+    const positions = new Map(sceneIds.map((id, index) => [id, index + 1]));
+    assert.deepEqual(orderedSceneIds(after), sceneIds);
+    for (const old of before.scenes) {
+      assert.deepEqual(after.scenes.find((entry: { id: string }) => entry.id === old.id), { ...old, position: positions.get(old.id) });
+    }
+    assert.deepEqual(after.members, [...before.members].sort((a, b) => positions.get(a.sceneId)! - positions.get(b.sceneId)!));
+    assert.deepEqual(after.memories, before.memories);
+    for (const [cookie, card, characterId] of [[playerCookie, beforeCard, person], [otherCookie, beforeSecondCard, secondMember]] as const) {
+      const reordered = (await request(player + '/card', 200, undefined, cookie)).json;
+      const sceneEntries = card.entries.filter((entry: { kind: string }) => entry.kind === 'scene');
+      const baseEntries = card.entries.filter((entry: { kind: string }) => entry.kind !== 'scene');
+      assert.deepEqual(reordered.entries, [...baseEntries, ...sceneEntries.reverse()]);
+      const baseQualities = card.qualities.filter((quality: { source: string }) => quality.source === 'base');
+      const sceneQualities = card.qualities.filter((quality: { source: string }) => quality.source === 'scene');
+      assert.deepEqual(reordered.qualities, [...baseQualities, ...sceneQualities.reverse()]);
+      assert.deepEqual(after.people.find((entry: { id: string }) => entry.id === characterId).qualities, reordered.qualities);
+      assert.equal(reordered.status, card.status);
+      assert.deepEqual(reordered.completionNotice, card.completionNotice);
+    }
+  });
+
   await t.test('Изображения, музыка и сброс репетиции', async () => {
+    const beforeResetOrder = orderedSceneIds(await readDraft());
     const { json } = await request(draft + '/reset', 200, { run: 1 }, masterCookie);
     const reset = (await request(draft, 200, undefined, masterCookie)).json;
     assert.equal(reset.completionMessage, 'Память восстановлена.');
@@ -478,6 +537,11 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.ok((await connection`select completion_message_read from character`).every(row => !row.completion_message_read));
     assert.ok(reset.members.every((member: { quality: string }) => member.quality === ''));
     assert.deepEqual(reset.people.find((character: { id: string }) => character.id === person).qualities, firstQualities);
+    assert.deepEqual(orderedSceneIds(reset), beforeResetOrder);
+    const draftOrder = { run: json.run, previousIds: beforeResetOrder, sceneIds: [...beforeResetOrder].reverse() };
+    await request(sceneOrderPath, 409, { ...draftOrder, run: 1 }, masterCookie);
+    await request(sceneOrderPath, 200, draftOrder, masterCookie);
+    assert.deepEqual(orderedSceneIds(await readDraft()), draftOrder.sceneIds);
     await request(draft + '/scenes/' + scene + '/participants/' + person + '/quality', 409,
       { run: 1, version: 3, sceneVersion: 4, quality: 'Запоздавшее качество' }, masterCookie);
     await checkMediaContract(app, masterCookie, json.run);

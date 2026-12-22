@@ -130,6 +130,25 @@ h2 small { font: normal 1rem/1.4 sans-serif; }
 .list-row small { display: block; }
 .list-row > svg, .list-row-end { flex: none; color: var(--soft); }
 .list-row-end { display: flex; align-items: center; gap: .5rem; }
+.scene-list-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 .75rem; }
+.scene-order-list { display: grid; gap: .375rem; margin: 1rem 0; padding: 0; list-style: none; }
+.scene-order-row {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px 44px; align-items: center; gap: .125rem;
+  min-width: 0; min-height: 52px; padding: .125rem; border: 1px solid var(--edge); border-radius: .55rem; background: var(--tile);
+}
+.scene-order-name { min-width: 0; overflow-wrap: anywhere; }
+.scene-order-row .game-button { width: 44px; height: 44px; padding: 0; }
+.scene-order-row .game-button svg { width: 1.25rem; height: 1.25rem; }
+.scene-order-row .game-button:disabled { opacity: .35; cursor: default; }
+.scene-drag-handle { cursor: grab; touch-action: none; }
+.scene-drag-handle:active { cursor: grabbing; }
+.scene-order-row[data-dragging="true"] { opacity: .35; }
+.scene-order-overlay { height: 100%; border-color: var(--action); box-shadow: var(--glass-shadow); }
+.scene-order-overlay > svg { justify-self: center; width: 1.25rem; color: var(--soft); }
+.scene-order-actions { display: grid; gap: .5rem; }
+@media (prefers-reduced-motion: reduce) {
+  .scene-order-row { transition: none !important; }
+}
 .scene-status { margin-block: .625rem; }
 .scene-participant { min-width: 0; border-bottom: 1px solid var(--edge); }
 .scene-participant > .list-row { border-bottom: 0; }
@@ -152,12 +171,17 @@ h2 small { font: normal 1rem/1.4 sans-serif; }
 .form-fields, .participants, .fragment { min-inline-size: 0; display: grid; gap: 1rem; margin: 0; padding: 0; border: 0; }
 .participants, .fragment { margin-top: 1rem; }
 legend { padding: 0 0 .8rem; }
-.choices { display: grid; gap: .4rem; grid-template-columns: repeat(auto-fit, minmax(min(5.5rem, 100%), 1fr)); }
+.choices { display: grid; gap: .4rem; grid-template-columns: repeat(auto-fill, minmax(min(7.5rem, 100%), 1fr)); }
 .check-field { position: relative; display: flex; align-items: center; min-height: 44px; gap: .6rem; }
 .check-field > label { flex: 1; min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
 .check-field > label::before { content: ''; position: absolute; inset: 0; }
 .check-field > [data-slot="checkbox"] { position: relative; z-index: 1; flex: none; padding: 0; }
-.choices .check-field { background: var(--tile); border-radius: .45rem; padding: .4rem .55rem; gap: .4rem; }
+.choices .check-field { min-width: 0; background: var(--tile); border-radius: .45rem; padding: .4rem .55rem; gap: .4rem; }
+.choices .check-field > label { white-space: nowrap; }
+.choices .choice-wide { grid-column: 1 / -1; }
+.choices .choice-wide > label { white-space: normal; }
+.fragment { overflow-wrap: anywhere; }
+.fragment > legend { max-inline-size: 100%; }
 section > h2 + .game-button { margin-block: .7rem; }
 
 .game-shell {

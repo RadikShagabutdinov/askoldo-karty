@@ -12,12 +12,20 @@ import { lockParty } from './party-records';
 import { readPlayerCode, saveCharacter } from './save-character';
 import { saveMemory } from './save-memory';
 import { saveScene } from './save-scene';
+import { saveSceneOrder } from './save-scene-order';
 
 function record(body: Record<string, unknown>) {
   const id = uuid(body.id);
   const version = body.version;
   if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) invalid('Некорректная версия записи.');
   return { id, version, run: readRun(body.run) };
+}
+
+function sceneIds(value: unknown) {
+  if (!Array.isArray(value)) invalid('Проверьте список сцен.');
+  const ids = value.map(uuid);
+  if (new Set(ids).size !== ids.length) invalid('Сцена указана дважды.');
+  return ids;
 }
 
 export const partyPreparationRoutes = new Hono<PartyContext>()
@@ -63,6 +71,14 @@ export const partyPreparationRoutes = new Hono<PartyContext>()
     if (kind === 'item' && pin && !/^\d+$/.test(pin)) invalid('PIN должен состоять из цифр.');
     return c.json(await saveMemory(partyId, characterId, { ...recordFields, kind, name, hint, body: text, itemNumber, pin, traitSlot, trackUrl,
       image: files.get('image'), audio: files.get('audio'), removeImage: body.removeImage === true }));
+  })
+  .post('/scenes/order', async c => {
+    const body = await form(c);
+    const previous = sceneIds(body.previousIds);
+    const next = sceneIds(body.sceneIds);
+    const expected = new Set(previous);
+    if (previous.length !== next.length || next.some(id => !expected.has(id))) invalid('Проверьте список сцен.');
+    return c.json(await saveSceneOrder(c.get('partyId'), readRun(body.run), previous, next));
   })
   .post('/scenes', async c => {
     const partyId = c.get('partyId');

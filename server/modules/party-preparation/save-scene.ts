@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { sceneMembers, scenes } from '@server/shared/db';
 import { conflict, partyMediaWrite } from './party-records';
 
@@ -10,7 +10,9 @@ type SceneUpdate = {
 export async function saveScene(partyId: string, { id, version, run, name, members }: SceneUpdate) {
   await partyMediaWrite(partyId, run, async (tx, files) => {
     const saved = version === 0
-      ? await tx.insert(scenes).values({ id, partyId, name }).onConflictDoNothing().returning({ id: scenes.id })
+      ? await tx.insert(scenes).values({ id, partyId, name,
+        position: sql`(select coalesce(max(${scenes.position}), 0) + 1 from ${scenes} where ${scenes.partyId} = ${partyId})` })
+        .onConflictDoNothing().returning({ id: scenes.id })
       : await tx.update(scenes).set({ name, version: version + 1 })
         .where(and(eq(scenes.id, id), eq(scenes.partyId, partyId), eq(scenes.version, version))).returning({ id: scenes.id });
     if (!saved.length) conflict();

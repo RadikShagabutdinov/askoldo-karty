@@ -67,6 +67,7 @@ export const scenes = pgTable('scene', {
   id: uuid().primaryKey(),
   partyId: uuid('party_id').notNull().references(() => parties.id),
   name: text().notNull(),
+  position: integer().notNull(),
   openedAt: timestamp('opened_at', { withTimezone: true }),
   version: integer().notNull().default(1)
 }, t => [unique().on(t.partyId, t.id)]);

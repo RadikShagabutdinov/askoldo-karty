@@ -1,8 +1,9 @@
 import { characterEntries, type Draft } from '@/entities/game';
 import { PartyMusic } from '@/pages/party-music';
-import { DraftCharacter, DraftEditor, DraftScenes } from '@/pages/party-draft';
+import { DraftCharacter, DraftEditor } from '@/pages/party-draft';
 import { PartyPlayers } from '@/pages/party-players';
-import { RunningCharacter, RunningScene, RunningScenes } from '@/pages/running-party';
+import { PartyScenes } from '@/pages/party-scenes';
+import { RunningCharacter, RunningScene } from '@/pages/running-party';
 import { partyPath } from '@/shared/navigation';
 import { Back } from '@/shared/ui';
 
@@ -39,7 +40,7 @@ export function MasterParty({ draft, segments, refresh }: {
   }
   if (group === 'characters' && !id) return <PartyPlayers draft={draft} />;
   if (!group || group === 'scenes') {
-    if (!id) return draft.startedAt ? <RunningScenes scenes={draft.scenes} /> : <DraftScenes draft={draft} />;
+    if (!id) return <PartyScenes draft={draft} refresh={refresh} />;
     const scene = draft.scenes.find(item => item.id === id);
     if (id === 'new' || (scene && (!draft.startedAt || section === 'edit'))) {
       return <DraftEditor draft={draft} refresh={refresh} edit={{ kind: 'scene', scene }} />;

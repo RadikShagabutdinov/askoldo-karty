@@ -13,7 +13,7 @@ export function useTabSwipe<T extends string>(tabs: readonly T[], activeTab: T, 
     if (event.touches.length !== 1 || !touch ||
         touch.clientX < edgeInset || touch.clientX > window.innerWidth - edgeInset) return;
     if (event.target instanceof Element &&
-        event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+        event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-no-tab-swipe]')) return;
 
     start.current = { id: touch.identifier, x: touch.clientX, y: touch.clientY, tab: activeTab };
   }

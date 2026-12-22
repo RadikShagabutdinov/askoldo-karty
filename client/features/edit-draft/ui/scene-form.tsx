@@ -42,7 +42,8 @@ export function SceneForm({ draft, scene, refresh }: { draft: Draft; scene?: Sce
       <fieldset className="participants">
         <legend>Участники · {selected.size}</legend>
         <Field label="Найти по номеру" type="search" inputMode="numeric" value={filter} onChange={e => setFilter(e.target.value)} />
-        <div className="choices">{visible.map(p => <CheckField key={p.id} label={'№ ' + p.number}
+        <div className="choices">{visible.map(p => <CheckField key={p.id} label={'№\u00a0' + p.number}
+          containerClassName={p.number.length > 6 ? 'choice-wide' : undefined}
           checked={selected.has(p.id)} onCheckedChange={() => toggle(p.id)} />)}</div>
         {!visible.length && <p>{draft.people.length ? 'Совпадений нет.' : 'Сначала добавьте персонажа в партию.'}</p>}
       </fieldset>
