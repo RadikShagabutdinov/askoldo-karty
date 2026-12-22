@@ -1,5 +1,5 @@
 import { eq, inArray } from 'drizzle-orm';
-import { characters, db, memories, parties, scenes } from '@server/shared/db';
+import { characters, db, memories, parties, sceneMembers, scenes } from '@server/shared/db';
 import { ApiError } from '@server/shared/http';
 import { lockParty } from '@server/modules/party-preparation';
 import { requireRun } from '@server/shared/http/party-run';
@@ -13,9 +13,10 @@ export function resetParty(partyId: string, run: number) {
     if (!party.startedAt) throw new ApiError(409, 'Партия уже ожидает старта.');
 
     const people = tx.select({ id: characters.id }).from(characters).where(eq(characters.partyId, partyId));
-    await tx.update(memories).set({ openedAt: null, pinAttempts: 0, pinWindowStart: null })
+    await tx.update(memories).set({ openedAt: null, viewedAt: null, pinAttempts: 0, pinWindowStart: null })
       .where(inArray(memories.characterId, people));
     await tx.update(scenes).set({ openedAt: null }).where(eq(scenes.partyId, partyId));
+    await tx.update(sceneMembers).set({ viewedAt: null }).where(eq(sceneMembers.partyId, partyId));
     await tx.update(parties).set({ startedAt: null, run: run + 1 }).where(eq(parties.id, partyId));
     return { run: run + 1 };
   });

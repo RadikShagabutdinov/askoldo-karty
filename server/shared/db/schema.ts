@@ -49,6 +49,7 @@ export const memories = pgTable('memory', {
   itemNumber: text('item_number'),
   pinHash: text('pin_hash'),
   openedAt: timestamp('opened_at', { withTimezone: true }),
+  viewedAt: timestamp('viewed_at', { withTimezone: true }),
   pinAttempts: integer('pin_attempts').notNull().default(0),
   pinWindowStart: timestamp('pin_window_start', { withTimezone: true }),
   version: integer().notNull().default(1)
@@ -75,6 +76,7 @@ export const sceneMembers = pgTable('scene_member', {
   characterId: uuid('character_id').notNull(),
   hint: text().notNull(),
   body: text().notNull(),
+  viewedAt: timestamp('viewed_at', { withTimezone: true }),
   version: integer().notNull().default(1)
 }, t => [
   primaryKey({ columns: [t.sceneId, t.characterId] }),

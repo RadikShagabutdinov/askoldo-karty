@@ -1,10 +1,10 @@
 export type Memory = { id: string; characterId: string; kind: 'item' | 'free' | 'music'; name: string; hint: string;
   traitSlot: number | null; trackUrl: string | null; audioFile: string | null; imageFile: string | null;
-  body: string; itemNumber: string | null; openedAt: string | null; version: number };
+  body: string; itemNumber: string | null; openedAt: string | null; viewedAt: string | null; version: number };
 
 export type PlayerEntry = {
   id: string; kind: 'free' | 'item' | 'scene' | 'music'; name: string; hint: string;
-  itemNumber: string | null; body?: string; image?: string;
+  itemNumber: string | null; body?: string; image?: string; viewVersion?: number;
 };
 
 export function entryKey(entry: PlayerEntry) { return entry.kind + '/' + entry.id; }
@@ -12,4 +12,5 @@ export function entryTitle(entry: PlayerEntry) { return entry.kind === 'item' ? 
 
 export type EditableEntry = {
   id: string; source: 'memory' | 'scene'; name: string; hint: string; body: string; version: number; available: boolean;
+  viewedAt: string | null;
 };

@@ -14,6 +14,7 @@ import { readCard } from './read-card';
 import { resetParty } from './reset-party';
 import { setSceneOpen } from './set-scene-open';
 import { startParty } from './start-party';
+import { viewEntry } from './view-entry';
 
 export const masterGameplayRoutes = new Hono<PartyContext>()
   .post('/music/:entry/open', async c => {
@@ -70,6 +71,15 @@ export const playerGameplayRoutes = new Hono<PartyContext>()
     if (!token) return c.json({ error: 'Войдите в партию.' }, 401);
     const card = await readCard(c.get('partyId'), token);
     return card ? c.json(card) : c.json({ error: 'Войдите в партию.' }, 401);
+  })
+  .post('/entries/:kind/:id/view', bodyLimit({ maxSize: 4096 }), async c => {
+    const token = readPlayerToken(c);
+    if (!token) throw new ApiError(401, 'Войдите в партию.');
+    const kind = c.req.param('kind');
+    if (kind !== 'free' && kind !== 'item' && kind !== 'music' && kind !== 'scene') invalid('Неизвестный тип воспоминания.');
+    const { run, version } = await form(c);
+    await viewEntry(c.get('partyId'), token, uuid(c.req.param('id')), kind, readRun(run), readVersion(version));
+    return c.body(null, 204);
   })
   .post('/memories/:id/open', bodyLimit({ maxSize: 4096 }), async c => {
     const token = readPlayerToken(c);

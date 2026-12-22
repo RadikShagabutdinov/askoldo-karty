@@ -1,4 +1,4 @@
-import { Availability, type Character, type Draft, type EditableEntry } from '@/entities/game';
+import { memoryProgress, type Character, type Draft, type EditableEntry } from '@/entities/game';
 import { MemoryEditor } from '@/features/edit-live-memory';
 import { PlayerCode } from '@/features/reveal-player-code';
 import { partyPath } from '@/shared/navigation';
@@ -24,8 +24,12 @@ export function RunningCharacter({ draft, person, entries, entry, refresh }: {
       <div className="section-head"><h2>Воспоминания</h2>
         <ActionLink href={'#' + path + '/memories/new'}>Добавить воспоминание</ActionLink></div>
       {!entries.length && <p>На карте пока нет воспоминаний.</p>}
-      <div className="rows">{entries.map(item => <Row key={item.source + '/' + item.id} title={item.name}
-        detail={<Availability available={item.available} />} path={path + '/entries/' + item.source + '/' + item.id} />)}</div>
+      <div className="rows memory-progress-list">{entries.map(item => {
+        const progress = memoryProgress(item.available, item.viewedAt);
+        return <Row key={item.source + '/' + item.id} title={item.name}
+          className={progress.className} detail={progress.label}
+          path={path + '/entries/' + item.source + '/' + item.id} />;
+      })}</div>
     </section>
   </>;
 }

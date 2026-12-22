@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Availability, masterPartyApi, masterRequest, type EditableEntry } from '@/entities/game';
+import { MemoryProgress, masterPartyApi, masterRequest, type EditableEntry } from '@/entities/game';
 import { go, partyPath } from '@/shared/navigation';
 import { ActionLink, Area, Back, Message, SubmitForm } from '@/shared/ui';
 
@@ -15,8 +15,10 @@ export function MemoryEditor({ run, entry, characterId, refresh, scene, sceneVer
   return <>
     <Back path={path}>{scene ? 'К сцене' : 'К персонажу'}</Back>
     <h1>{entry.name}</h1>
-    <p className="subtitle">{scene && `Персонаж № ${scene.participantNumber} · `}
-      <Availability available={entry.available} /></p>
+    <p className="subtitle memory-progress-details">
+      {scene && <span>Персонаж № {scene.participantNumber}</span>}
+      <MemoryProgress available={entry.available} viewedAt={entry.viewedAt} />
+    </p>
     {entry.source === 'scene' && <ActionLink href={'#' + partyPath + '/scenes/' + entry.id + '/edit'}>Изменить сцену и изображения</ActionLink>}
     {(original.version !== entry.version || originalSceneVersion !== sceneVersion) && <Message role="status">
       Сцена или фрагмент изменились. Чтобы загрузить сохранённый вариант, вернитесь {scene

@@ -34,7 +34,7 @@ export async function saveMemory(partyId: string, characterId: string, { id, ver
       if (kind === 'item' && previous.kind !== 'item' && !hash) invalid('Введите PIN с наклейки.');
       const changedKind = kind !== previous.kind;
       const saved = await tx.update(memories).set({ ...values, ...media, version: version + 1,
-        ...(changedKind && { openedAt: null }),
+        ...(changedKind && { openedAt: null, viewedAt: null }),
         ...((changedKind || hash) && { pinAttempts: 0, pinWindowStart: null }),
         pinHash: kind === 'item' && !hash ? undefined : hash }).where(sameEntry).returning({ id: memories.id });
       if (!saved.length) conflict();

@@ -13,12 +13,14 @@ export function readCard(partyId: string, token: string) {
       name: sql<string>`case when ${memories.kind} = 'music' and ${memories.openedAt} is null
         then 'Музыка · ' || ${memories.traitSlot} else ${memories.name} end`, hint: memories.hint, itemNumber: memories.itemNumber,
       image: sql<string | null>`case when ${memoryAvailable} then ${memories.imageFile} end`,
+      viewVersion: memories.version,
       body: sql<string | null>`case when ${memoryAvailable} then ${memories.body} end`
     }).from(memories).where(eq(memories.characterId, person.id))
       .orderBy(asc(memories.kind), asc(memories.name), asc(memories.id));
     const assigned = await tx.select({
       id: scenes.id, name: scenes.name, hint: sceneMembers.hint,
       image: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.imageFile} end`,
+      viewVersion: scenes.version,
       body: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.body} end`
     }).from(sceneMembers)
       .innerJoin(scenes, and(eq(scenes.id, sceneMembers.sceneId), eq(scenes.partyId, sceneMembers.partyId)))
@@ -29,7 +31,7 @@ export function readCard(partyId: string, token: string) {
       entries: [
         ...entries,
         ...assigned.map(entry => ({ ...entry, kind: 'scene' as const, itemNumber: null }))
-      ].map(({ body, image, ...entry }) => body === null ? entry : { ...entry, body, ...(image && { image }) })
+      ].map(({ body, image, viewVersion, ...entry }) => body === null ? entry : { ...entry, body, viewVersion, ...(image && { image }) })
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

@@ -1,5 +1,6 @@
 import { Lock, LockOpen } from 'lucide-react';
-import { Availability, MemoryImage, entryTitle, playerApi, type PlayerEntry } from '@/entities/game';
+import { useEffect } from 'react';
+import { Availability, MemoryImage, entryTitle, playerApi, PlayerConnectionError, viewEntry, type PlayerEntry } from '@/entities/game';
 import { PinForm } from '@/features/open-item';
 import { Card } from '@/shared/ui';
 
@@ -7,6 +8,32 @@ export function PlayerMemoryPage({ run, entry, refresh }: {
   run: number; entry: PlayerEntry; refresh: () => Promise<void>;
 }) {
   const available = entry.body !== undefined;
+  const { id, kind, viewVersion } = entry;
+  useEffect(() => {
+    if (!available || viewVersion === undefined) return;
+    let pending = false;
+    let done = false;
+    const record = async () => {
+      if (done || pending || document.visibilityState !== 'visible') return;
+      pending = true;
+      try {
+        await viewEntry(kind, id, run, viewVersion);
+        done = true;
+      } catch (error) {
+        if (!(error instanceof PlayerConnectionError)) done = true;
+      } finally {
+        pending = false;
+      }
+    };
+    void record();
+    const timer = window.setInterval(record, 5000);
+    document.addEventListener('visibilitychange', record);
+    return () => {
+      done = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', record);
+    };
+  }, [available, id, kind, run, viewVersion]);
   const StatusIcon = available ? LockOpen : Lock;
   return <article className="player-memory">
     <p className="memory-status" data-locked={!available}>

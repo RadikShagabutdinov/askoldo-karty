@@ -41,6 +41,9 @@
   --surface: #101e30;
   --input-surface: #0a1322;
   --error: #ffc9cb;
+  --memory-locked: #343c48;
+  --memory-available: #523e24;
+  --memory-viewed: #24513d;
   --glass-tint: #14243840;
   --glass-blur: 2px;
   --glass-edge: #c1dcf04f;
@@ -352,6 +355,20 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .cabinet-content > :first-child:not(.back) { margin-top: 0; }
 .cabinet-content > :last-child { margin-bottom: 0; }
 .cabinet-content .rows > :last-child { border-bottom: 0; }
+.memory-progress-list { gap: .375rem; }
+.list-row.memory-progress {
+  padding-inline: .75rem; border: 0; border-radius: .45rem;
+  background: var(--memory-progress-bg);
+}
+.memory-progress-locked { --memory-progress-bg: var(--memory-locked); }
+.memory-progress-available { --memory-progress-bg: var(--memory-available); }
+.memory-progress-viewed { --memory-progress-bg: var(--memory-viewed); }
+.list-row.memory-progress:any-link:hover { background: color-mix(in srgb, var(--memory-progress-bg), white 8%); }
+.memory-progress-details { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .75rem; }
+.memory-progress-badge {
+  display: inline-block; max-width: 100%; padding: .35rem .75rem; border-radius: 1rem;
+  font-size: .875rem; font-weight: 600; color: var(--ink); background: var(--memory-progress-bg);
+}
 
 .character-identity {
   container-type: inline-size;

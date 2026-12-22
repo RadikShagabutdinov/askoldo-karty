@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db, scenes } from '@server/shared/db';
+import { db, sceneMembers, scenes } from '@server/shared/db';
 import { ApiError } from '@server/shared/http';
 import { requireRun } from '@server/shared/http/party-run';
 import { lockParty, missing } from '@server/modules/party-preparation';
@@ -20,6 +20,10 @@ export function setSceneOpen(partyId: string, sceneId: string, run: number, vers
 
     const [updated] = await tx.update(scenes).set({ openedAt: open ? sql`clock_timestamp()` : null, version: version + 1 })
       .where(scope).returning({ openedAt: scenes.openedAt });
+    if (!open) {
+      await tx.update(sceneMembers).set({ viewedAt: null })
+        .where(and(eq(sceneMembers.partyId, partyId), eq(sceneMembers.sceneId, sceneId)));
+    }
     return updated;
   });
 }

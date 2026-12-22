@@ -18,10 +18,10 @@ export function ListItem({ className, ...props }: ComponentProps<typeof Item>) {
   return <Item {...props} className={cn('list-row', className)} />;
 }
 
-export function Row({ path, title, detail, trailing }: {
-  path: string; title: string; detail?: ReactNode; trailing?: ReactNode;
+export function Row({ path, title, detail, trailing, className }: {
+  path: string; title: string; detail?: ReactNode; trailing?: ReactNode; className?: string;
 }) {
-  return <ListItem asChild>
+  return <ListItem asChild className={className}>
     <a href={'#' + path}>
       <span>{title}{detail && <small>{detail}</small>}</span>
       <span className="list-row-end">{trailing && <small>{trailing}</small>}<ChevronRight size={18} aria-hidden="true" /></span>

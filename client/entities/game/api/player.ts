@@ -1,5 +1,6 @@
 import { requestHttp } from '@/shared/api';
 import type { Card } from '@/entities/game/model/party';
+import type { PlayerEntry } from '@/entities/game/model/memory';
 
 export const playerApi = '/api/player';
 
@@ -40,4 +41,8 @@ export function logoutPlayer() {
 
 export function openItem(entryId: string, run: number, pin: FormDataEntryValue | null) {
   return playerRequest<void>(playerApi + '/memories/' + entryId + '/open', { pin, run });
+}
+
+export function viewEntry(kind: PlayerEntry['kind'], entryId: string, run: number, version: number) {
+  return playerRequest<void>(playerApi + '/entries/' + kind + '/' + entryId + '/view', { run, version });
 }
