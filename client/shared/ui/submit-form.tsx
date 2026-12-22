@@ -2,9 +2,10 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from './button';
 import { Message } from './message';
 
-export function SubmitForm({ children, label, pendingLabel, save, secondaryAction }: {
+export function SubmitForm({ children, label, pendingLabel, save, secondaryAction, additionalActions }: {
   children: ReactNode; label: string; pendingLabel: string; save: (data: FormData) => Promise<void>;
   secondaryAction?: { label: string; onClick: () => void }
+  additionalActions?: (busy: boolean) => ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -23,5 +24,6 @@ export function SubmitForm({ children, label, pendingLabel, save, secondaryActio
     {error && <Message>{error}</Message>}
     <Button type="submit" disabled={busy}>{busy ? pendingLabel : label}</Button>
     {secondaryAction && <Button variant="ghost" disabled={busy} onClick={secondaryAction.onClick}>{secondaryAction.label}</Button>}
+    {additionalActions?.(busy)}
   </form>;
 }

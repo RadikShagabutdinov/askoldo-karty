@@ -4,6 +4,7 @@ import { go, partyPath } from '@/shared/navigation';
 import { Area, Back, Field, Message, NativeSelectOption, SelectField, SubmitForm } from '@/shared/ui';
 import { ImageField } from './image-field';
 import { saveMedia } from './save-media';
+import { DeleteRecord } from './delete-record';
 
 export function MemoryForm({ person, memory, slot, run, started, refresh }: {
   person: Character; memory?: Memory; slot?: 1 | 2; run: number; started: boolean; refresh: () => Promise<void>;
@@ -15,6 +16,8 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
   const confirmationPrompt = original?.kind === kind && original.confirmationPrompt
     ? original.confirmationPrompt : kind === 'music' ? musicPrompt : '';
   const path = partyPath + (slot ? '/music' : '/characters/' + person.id);
+  const memoryPath = masterPartyApi + '/characters/' + person.id + '/memories';
+  const deleteLabel = original?.kind === 'music' ? 'Удалить песню' : original?.kind === 'confirmation' ? 'Удалить событие' : 'Удалить воспоминание';
   return <>
     <Back path={path}>{slot ? 'К музыке партии' : 'К персонажу № ' + person.number}</Back>
     <h1>{original ? 'Правка воспоминания' : 'Новое воспоминание'}</h1>
@@ -23,8 +26,19 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
     </p>}
     {(original?.id !== memory?.id || original?.version !== memory?.version) && <Message role="status">Воспоминание уже изменилось. Откройте его заново, чтобы увидеть сохранённый вариант.</Message>}
     {slot && <p className="subtitle">№ {person.number} · {baseTrait(person, slot)}</p>}
-    <SubmitForm pendingLabel="Сохраняем…" label="Сохранить воспоминание" save={async data => {
-      await saveMedia(masterPartyApi + '/characters/' + person.id + '/memories', {
+    <SubmitForm pendingLabel="Сохраняем…" label="Сохранить воспоминание" additionalActions={!started && original ? busy => <>
+      {original.kind === 'music' && original.audioFile && original.trackUrl &&
+        <DeleteRecord url={memoryPath + '/' + id + '/audio/delete'} run={run} version={original.version}
+          path={path} label="Удалить аудиофайл" title={'Удалить аудиофайл «' + original.name + '»?'} refresh={refresh} disabled={busy}>
+          <p>Файл исчезнет из музыкальной подборки. Ссылка на песню и воспоминание сохранятся.</p>
+        </DeleteRecord>}
+      <DeleteRecord url={memoryPath + '/' + id + '/delete'} run={run} version={original.version}
+        path={path} label={deleteLabel} title={deleteLabel + ' «' + original.name + '»?'} refresh={refresh} disabled={busy}>
+        <p>Запись исчезнет с карты игрока № {person.number}. Её текст и вложения будут удалены.</p>
+        {original.kind === 'music' && <p>Освободится музыкальная ячейка для этой черты.</p>}
+      </DeleteRecord>
+    </> : undefined} save={async data => {
+      await saveMedia(memoryPath, {
         id, run, version: original?.version ?? 0, kind, name: data.get('name'), hint: data.get('hint'), body: data.get('body'),
         confirmationPrompt: data.get('confirmationPrompt') ?? '',
         itemNumber: data.get('itemNumber'), pin: data.get('pin') ?? '', trackUrl: data.get('trackUrl') ?? '',
@@ -49,6 +63,7 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
         <Field label="Ссылка на песню" type="url" name="trackUrl" defaultValue={original?.trackUrl ?? ''} maxLength={2048} />
         <Field label={original?.audioFile ? 'Заменить аудиофайл' : 'Аудиофайл для подборки'} type="file" name="audio" accept=".mp3,.m4a,.aac,.wav" />
         <small>MP3, M4A, AAC или WAV, до 40 МиБ. Можно сохранить ссылку и добавить файл позже.</small>
+        {!started && original?.audioFile && !original.trackUrl && <small>Чтобы удалить только аудиофайл, сначала сохраните ссылку на песню.</small>}
       </>}
       {kind === 'item' && <>
         <Field label="Номер предмета" name="itemNumber" defaultValue={original?.itemNumber ?? ''} required pattern="[0-9]+" inputMode="numeric" maxLength={32} />

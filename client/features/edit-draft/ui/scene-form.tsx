@@ -4,6 +4,7 @@ import { go, partyPath } from '@/shared/navigation';
 import { Area, Back, CheckField, Field, Message, SubmitForm } from '@/shared/ui';
 import { ImageField } from './image-field';
 import { saveMedia } from './save-media';
+import { DeleteRecord } from './delete-record';
 
 export function SceneForm({ draft, scene, refresh }: { draft: Draft; scene?: Scene; refresh: () => Promise<void> }) {
   const [originalScene] = useState(scene);
@@ -31,7 +32,11 @@ export function SceneForm({ draft, scene, refresh }: { draft: Draft; scene?: Sce
     <h1>{originalScene ? 'Редактор сцены' : 'Новая сцена'}</h1>
     {originalScene?.version !== scene?.version && <Message role="status">Сцена уже изменилась. Откройте её заново, чтобы увидеть сохранённый вариант.</Message>}
     {scene?.openedAt && <p className="subtitle">Сцена открыта. Новые участники сразу получат доступ к своим воспоминаниям.</p>}
-    <SubmitForm pendingLabel="Сохраняем…" label="Сохранить сцену" save={async data => {
+    <SubmitForm pendingLabel="Сохраняем…" label="Сохранить сцену" additionalActions={!draft.startedAt && originalScene ? busy =>
+      <DeleteRecord url={masterPartyApi + '/scenes/' + id + '/delete'} run={draft.run} version={originalScene.version}
+        path={path} label="Удалить сцену" title={'Удалить сцену «' + originalScene.name + '»?'} refresh={refresh} disabled={busy}>
+        <p>Сцена и все связанные с ней личные воспоминания, изображения и качества участников будут удалены.</p>
+      </DeleteRecord> : undefined} save={async data => {
       if (!selected.size) throw new Error('Выберите хотя бы одного участника.');
       const members = Array.from(selected, characterId => ({ characterId, removeImage: data.has('remove-image-' + characterId), ...(fragments[characterId] ?? { hint: '', body: '' }) }));
       await saveMedia(masterPartyApi + '/scenes', { id, run: draft.run, name: data.get('name'), version: originalScene?.version ?? 0, members }, data);

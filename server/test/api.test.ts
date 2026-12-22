@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { checkMediaContract } from './media-contract';
+import { checkDeletionContract } from './deletion-contract';
 import { startTestDatabase } from './database';
 
 const defaultWaitMessage = 'Кажется, твоя память ещё не работает так быстро. Сейчас ты не можешь вспомнить этот момент. Попробуй чуть позже.';
@@ -863,6 +864,10 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.ok(Date.parse(afterNow) >= Date.parse(beforeNow));
     assert.deepEqual((await request(draft + '/characters/' + person + '/code', 200, undefined, masterCookie)).json,
       { code: playerCode });
+  });
+
+  await t.test('Удаление игроков, воспоминаний, музыки и сцен', async () => {
+    await checkDeletionContract(app, masterCookie);
   });
 
   await t.test('Выход и истёкшие сеансы', async () => {

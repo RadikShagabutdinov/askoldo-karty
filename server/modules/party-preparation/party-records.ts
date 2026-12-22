@@ -14,11 +14,11 @@ export async function lockParty(tx: Transaction, id: string, mode: 'update' | 's
   return party ?? missing();
 }
 
-export function partyWrite<T>(partyId: string, run: number, save: (tx: Transaction) => Promise<T>) {
+export function partyWrite<T>(partyId: string, run: number, save: (tx: Transaction, party: typeof parties.$inferSelect) => Promise<T>) {
   return db.transaction(async tx => {
     const party = await lockParty(tx, partyId);
     requireRun(party.run, run);
-    return save(tx);
+    return save(tx, party);
   });
 }
 
@@ -26,13 +26,13 @@ export function belongsToCharacter(partyId: string, id: string) {
   return and(eq(characters.partyId, partyId), eq(characters.id, id));
 }
 
-export async function partyMediaWrite<T>(partyId: string, run: number, save: (tx: Transaction, files: FileChanges) => Promise<T>) {
+export async function partyMediaWrite<T>(partyId: string, run: number, save: (tx: Transaction, files: FileChanges, party: typeof parties.$inferSelect) => Promise<T>) {
   const files = new FileChanges();
   // If the connection drops during COMMIT, keep both generations until its outcome is known.
   let awaitingCommit = false;
   try {
-    const result = await partyWrite(partyId, run, async tx => {
-      const saved = await save(tx, files);
+    const result = await partyWrite(partyId, run, async (tx, party) => {
+      const saved = await save(tx, files, party);
       awaitingCommit = true;
       return saved;
     });

@@ -82,6 +82,7 @@ form { display: grid; gap: 1rem; margin-top: 1.5rem; }
 .game-button:active { box-shadow: inset 0 2px 8px #050c1880; }
 .game-button:is(:disabled, [aria-disabled="true"]) { opacity: .72; cursor: wait; pointer-events: auto; }
 .game-button[data-variant="secondary"] { background: var(--tile); color: var(--ink); border-color: var(--action); }
+.game-button[data-variant="destructive"] { background: #522b36; color: var(--error); border-color: #ba727b; box-shadow: none; }
 .game-button[data-variant="ghost"], .game-button[data-variant="link"] {
   min-height: 44px; padding: .5rem .25rem; border: 0; background: transparent; box-shadow: none; color: var(--soft);
 }
@@ -517,6 +518,7 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 }
 [data-slot="alert-dialog-overlay"] { background: #031522b3; }
 .confirmation-description { font: inherit; overflow-wrap: anywhere; }
+.confirmation-dialog [data-slot="alert-dialog-title"] { overflow-wrap: anywhere; }
 .confirmation-description > p:first-child { margin-top: .85rem; }
 .confirmation-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
 .password-form, .completion-message-form { margin-top: .85rem; gap: .75rem; }

@@ -3,9 +3,10 @@ import { Button } from './button';
 import { Message } from './message';
 import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from './shadcn/alert-dialog';
 
-export function ConfirmationContent({ title, children, busy, error, confirmLabel, onConfirm, onCloseAutoFocus }: {
+export function ConfirmationContent({ title, children, busy, error, confirmLabel, onConfirm, onCloseAutoFocus, destructive = false }: {
   title: string; children: ReactNode; busy: boolean; error: string; confirmLabel: string; onConfirm: () => void;
   onCloseAutoFocus?: ComponentProps<typeof AlertDialogContent>['onCloseAutoFocus'];
+  destructive?: boolean;
 }) {
   return <AlertDialogContent className="confirmation-dialog" onCloseAutoFocus={onCloseAutoFocus}
     onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}>
@@ -14,7 +15,7 @@ export function ConfirmationContent({ title, children, busy, error, confirmLabel
     {error && <Message>{error}</Message>}
     <div className="confirmation-actions">
       <AlertDialogCancel className="game-button" variant="secondary" disabled={busy}>Отмена</AlertDialogCancel>
-      <Button aria-disabled={busy} onClick={event => {
+      <Button variant={destructive ? 'destructive' : 'default'} aria-disabled={busy} onClick={event => {
         if (busy) return;
         event.currentTarget.focus();
         onConfirm();

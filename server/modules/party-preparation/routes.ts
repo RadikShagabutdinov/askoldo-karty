@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { isValidPlayerCode } from '@server/shared/codes';
 import { db } from '@server/shared/db';
-import { digits, field, form, invalid, object, uuid } from '@server/shared/http';
+import { digits, field, form, invalid, object, readVersion, uuid } from '@server/shared/http';
 import type { PartyContext } from '@server/shared/http/party-context';
 import { readRun } from '@server/shared/http/party-run';
 import { readImage } from '@server/shared/media/read-image';
+import { deleteCharacter, deleteMemory, deleteMemoryAudio, deleteScene } from './delete-records';
 import { mediaForm } from './media-form';
 import { musicArchive } from './music-archive';
 import { readParty } from './parties';
@@ -19,6 +20,10 @@ function record(body: Record<string, unknown>) {
   const version = body.version;
   if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) invalid('Некорректная версия записи.');
   return { id, version, run: readRun(body.run) };
+}
+
+function revision(body: Record<string, unknown>) {
+  return { run: readRun(body.run), version: readVersion(body.version) };
 }
 
 function sceneIds(value: unknown) {
@@ -51,6 +56,12 @@ export const partyPreparationRoutes = new Hono<PartyContext>()
     const id = uuid(c.req.param('id'));
     return c.json(await readPlayerCode(c.get('partyId'), id));
   })
+  .post('/characters/:character/delete', async c => c.json(await deleteCharacter(
+    c.get('partyId'), uuid(c.req.param('character')), revision(await form(c)))))
+  .post('/characters/:character/memories/:memory/delete', async c => c.json(await deleteMemory(
+    c.get('partyId'), uuid(c.req.param('character')), uuid(c.req.param('memory')), revision(await form(c)))))
+  .post('/characters/:character/memories/:memory/audio/delete', async c => c.json(await deleteMemoryAudio(
+    c.get('partyId'), uuid(c.req.param('character')), uuid(c.req.param('memory')), revision(await form(c)))))
   .post('/characters/:character/memories', async c => {
     const partyId = c.get('partyId');
     const characterId = uuid(c.req.param('character'));
@@ -86,6 +97,8 @@ export const partyPreparationRoutes = new Hono<PartyContext>()
     if (previous.length !== next.length || next.some(id => !expected.has(id))) invalid('Проверьте список сцен.');
     return c.json(await saveSceneOrder(c.get('partyId'), readRun(body.run), previous, next));
   })
+  .post('/scenes/:scene/delete', async c => c.json(await deleteScene(
+    c.get('partyId'), uuid(c.req.param('scene')), revision(await form(c)))))
   .post('/scenes', async c => {
     const partyId = c.get('partyId');
     const { body, files } = await mediaForm(c);
