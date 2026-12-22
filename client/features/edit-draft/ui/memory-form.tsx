@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MemoryProgress, masterPartyApi, PinField, type Character, type Memory } from '@/entities/game';
+import { baseTrait, MemoryProgress, masterPartyApi, PinField, type Character, type Memory } from '@/entities/game';
 import { go, partyPath } from '@/shared/navigation';
 import { Area, Back, Field, Message, NativeSelectOption, SelectField, SubmitForm } from '@/shared/ui';
 import { ImageField } from './image-field';
@@ -19,7 +19,7 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
       <MemoryProgress available={memory.kind === 'free' || Boolean(memory.openedAt)} viewedAt={memory.viewedAt} />
     </p>}
     {(original?.id !== memory?.id || original?.version !== memory?.version) && <Message role="status">Воспоминание уже изменилось. Откройте его заново, чтобы увидеть сохранённый вариант.</Message>}
-    {slot && <p className="subtitle">№ {person.number} · {slot === 1 ? person.trait1 : person.trait2}</p>}
+    {slot && <p className="subtitle">№ {person.number} · {baseTrait(person, slot)}</p>}
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить воспоминание" save={async data => {
       await saveMedia(masterPartyApi + '/characters/' + person.id + '/memories', {
         id, run, version: original?.version ?? 0, kind, name: data.get('name'), hint: data.get('hint'), body: data.get('body'),
@@ -38,8 +38,8 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
       {started && original?.openedAt && original.kind !== kind && <small>При смене способа открытия прежнее открытие будет сброшено.</small>}
       {kind === 'music' && <>
         {!slot && <SelectField label="Черта персонажа" name="traitSlot" defaultValue={original?.traitSlot ?? 1}>
-          <NativeSelectOption value="1">{person.trait1 || 'Первая черта'}</NativeSelectOption>
-          <NativeSelectOption value="2">{person.trait2 || 'Вторая черта'}</NativeSelectOption>
+          <NativeSelectOption value="1">{baseTrait(person, 1) || 'Первая черта'}</NativeSelectOption>
+          <NativeSelectOption value="2">{baseTrait(person, 2) || 'Вторая черта'}</NativeSelectOption>
         </SelectField>}
         <Field label="Ссылка на песню" type="url" name="trackUrl" defaultValue={original?.trackUrl ?? ''} maxLength={2048} />
         <Field label={original?.audioFile ? 'Заменить аудиофайл' : 'Аудиофайл для подборки'} type="file" name="audio" accept=".mp3,.m4a,.aac,.wav" />

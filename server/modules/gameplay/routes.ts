@@ -12,6 +12,7 @@ import { openItem } from './open-item';
 import { openMusic } from './open-music';
 import { readCard } from './read-card';
 import { resetParty } from './reset-party';
+import { saveQuality } from './save-quality';
 import { setSceneOpen } from './set-scene-open';
 import { startParty } from './start-party';
 import { viewEntry } from './view-entry';
@@ -36,6 +37,13 @@ export const masterGameplayRoutes = new Hono<PartyContext>()
   .post('/scenes/:scene/close', async c => {
     const { run, version } = await form(c);
     return c.json(await setSceneOpen(c.get('partyId'), uuid(c.req.param('scene')), readRun(run), readVersion(version), false));
+  })
+  .post('/scenes/:scene/participants/:character/quality', async c => {
+    const { run, version, sceneVersion, quality } = await form(c);
+    return c.json(await saveQuality(c.get('partyId'), uuid(c.req.param('scene')), uuid(c.req.param('character')), {
+      run: readRun(run), version: readVersion(version), sceneVersion: readVersion(sceneVersion),
+      quality: field(quality, 'Новое качество', false, 256).trim()
+    }));
   })
   .post('/characters/:character/entries/:kind/:entry', async c => {
     const partyId = c.get('partyId');

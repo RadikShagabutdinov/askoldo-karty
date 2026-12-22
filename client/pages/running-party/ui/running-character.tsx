@@ -17,7 +17,7 @@ export function RunningCharacter({ draft, person, entries, entry, refresh }: {
   return <>
     <Back path={base + '/characters'}>К игрокам</Back>
     <h1>Персонаж № {person.number}</h1>
-    <p className="subtitle">{[person.trait1, person.trait2].filter(Boolean).join(' · ') || 'Черты пока не указаны'}</p>
+    <p className="subtitle character-quality-list">{person.qualities.map(quality => quality.name).join(' · ') || 'Черты пока не указаны'}</p>
     <ActionLink href={'#' + path + '/edit'}>Изменить карточку</ActionLink>
     <PlayerCode key={person.id + '/' + person.version} person={person} />
     <section>

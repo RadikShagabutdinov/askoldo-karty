@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { masterPartyApi, type Draft } from '@/entities/game';
+import { baseTrait, masterPartyApi, type Draft } from '@/entities/game';
 import { OpenMemory } from '@/features/open-memory';
 import { partyPath } from '@/shared/navigation';
 import { ActionLink, Disclosure, Field, ListItem } from '@/shared/ui';
@@ -10,7 +10,7 @@ export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Pr
   const api = masterPartyApi;
   const rows = draft.people.flatMap(person => ([1, 2] as const).map(slot => {
     const song = draft.memories.find(m => m.characterId === person.id && m.traitSlot === slot);
-    const trait = (slot === 1 ? person.trait1 : person.trait2) || 'Черта ' + slot;
+    const trait = baseTrait(person, slot) || 'Черта ' + slot;
     return { person, slot, trait, song };
   }));
   const missing = rows.filter(row => !row.song?.audioFile);

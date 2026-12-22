@@ -162,10 +162,12 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   assert.ok(!(await (await request(player + '/characters', 200, '')).json()).includes('3'));
   await request(admin + '/characters', 200, master, { ...late, version: 1, code, trait1: 'Покой' });
   let lateCookie = await login(2);
-  assert.deepEqual(await card(lateCookie), { status: 'started', run, number: '3', trait1: 'Покой', trait2: '', entries: [] });
+  assert.deepEqual(await card(lateCookie), { status: 'started', run, number: '3', qualities: [{ name: 'Покой', source: 'base', slot: 1 }], entries: [] });
   const renamed = { ...late, number: '4', version: 2, trait1: 'Покой', trait2: 'Радость' };
   await request(admin + '/characters', 200, master, renamed);
-  assert.deepEqual(await card(lateCookie), { status: 'started', run, number: '4', trait1: 'Покой', trait2: 'Радость', entries: [] });
+  assert.deepEqual(await card(lateCookie), { status: 'started', run, number: '4', qualities: [
+    { name: 'Покой', source: 'base', slot: 1 }, { name: 'Радость', source: 'base', slot: 2 }
+  ], entries: [] });
   await request(admin + '/characters', 409, master, renamed);
   assert.ok((await (await request(player + '/characters', 200, '')).json()).includes('4'));
   assert.ok(!(await (await request(player + '/characters', 200, '')).json()).includes('3'));
@@ -309,7 +311,7 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
     ...beforeReset, startedAt: null, run: nextRun,
     memories: beforeReset.memories.map((m: Entry) => ({ ...m, openedAt: null, viewedAt: null })),
     scenes: beforeReset.scenes.map((s: { id: string }) => ({ ...s, openedAt: null })),
-    members: beforeReset.members.map((m: Member) => ({ ...m, viewedAt: null }))
+    members: beforeReset.members.map((m: Member) => ({ ...m, viewedAt: null, quality: '' }))
   });
   assert.deepEqual(await card(cookies[0]), { status: 'waiting' });
   assert.deepEqual(await card(await login(1)), { status: 'waiting' });

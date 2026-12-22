@@ -30,6 +30,10 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   const free = randomUUID();
   const item = randomUUID();
   const scene = randomUUID();
+  const baseQuality = (name: string, slot: 1 | 2) => ({ name, source: 'base', slot });
+  const sceneQuality = (name: string, sceneId = scene) => ({ name, source: 'scene', sceneId });
+  const firstQualities = [baseQuality('Внимательность', 1), baseQuality('Терпение', 2)];
+  const secondQualities = [baseQuality('Внимательность', 1), baseQuality('Смелость', 2)];
   const player = '/api/player';
   const open = player + '/memories/' + item + '/open';
   const viewPath = (kind: string, id: string) => player + '/entries/' + kind + '/' + id + '/view';
@@ -156,10 +160,14 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     const { json } = await request(draft, 200, undefined, masterCookie);
     assert.equal(json.people[0].version, 2);
     assert.equal(json.people[0].hasCode, true);
+    assert.deepEqual(json.people[0].qualities, firstQualities);
+    assert.equal('trait1' in json.people[0] || 'trait2' in json.people[0], false);
     assert.equal(json.members.find((member: { characterId: string }) => member.characterId === person).body, 'Личный фрагмент');
     assert.equal(json.scenes[0].openedAt, null);
     await request(openScene, 409, { run: 1, version: 1 }, masterCookie);
     await request(closeScene, 409, { run: 1, version: 1 }, masterCookie);
+    await request(draft + '/scenes/' + scene + '/participants/' + person + '/quality', 409,
+      { run: 1, version: 1, sceneVersion: 1, quality: 'Доверие' }, masterCookie);
     assert.doesNotMatch(JSON.stringify(json), /partyId|codeHash|codeBox|pinHash|pinAttempts|pinWindowStart/);
   });
 
@@ -204,7 +212,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual((await request(entry, 200, edit, masterCookie)).json, { version: 2 });
     await request(entry, 409, { ...edit, body: 'Старая версия' }, masterCookie);
     const { json } = await request(player + '/card', 200, undefined, playerCookie);
-    assert.deepEqual(json, { status: 'started', run: 1, number: '7', trait1: 'Внимательность', trait2: 'Терпение', entries: [
+    assert.deepEqual(json, { status: 'started', run: 1, number: '7', qualities: firstQualities, entries: [
       { id: free, kind: 'free', name: 'Мелодия', hint: '', itemNumber: null, body: 'Свободный текст', viewVersion: 1 },
       { id: item, kind: 'item', name: 'Ключ', hint: 'Под столом', itemNumber: '9' },
       closedSceneEntry
@@ -247,6 +255,14 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     }
     const secondCookie = await playerSession('8');
     const unassignedCookie = await playerSession('18');
+    const qualityPath = (characterId: string) => draft + '/scenes/' + scene + '/participants/' + characterId + '/quality';
+    async function qualities(cookie: string, characterId: string) {
+      const list = (await request(player + '/card', 200, undefined, cookie)).json.qualities;
+      const { json } = await request(draft, 200, undefined, masterCookie);
+      assert.deepEqual(json.people.find((person: { id: string }) => person.id === characterId).qualities, list);
+      return list;
+    }
+    const quality = { run: 1, version: 1, sceneVersion: 2, quality: '  Доверие  ' };
     const opening = { run: 1, version: 1 };
     const closing = { run: 1, version: 2 };
     await request(openScene, 401, opening);
@@ -260,6 +276,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual(await scenesOnCard(unassignedCookie), []);
     const viewScene = viewPath('scene', scene);
     await request(viewScene, 409, opening, playerCookie);
+    await request(qualityPath(person), 409, quality, masterCookie);
 
     const [first, concurrent] = await Promise.all([
       request(openScene, 200, opening, masterCookie), request(openScene, 200, opening, masterCookie)
@@ -275,6 +292,17 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual(await scenesOnCard(unassignedCookie), []);
     assert.equal(await sceneViewedAt(person), null);
     assert.equal(await sceneViewedAt(secondMember), null);
+    await request(qualityPath(person), 401, quality, playerCookie);
+    await request(qualityPath(unassigned), 404, quality, masterCookie);
+    await request(qualityPath(person), 400, { ...quality, quality: 'x'.repeat(257) }, masterCookie);
+    const savedQuality = { quality: 'Доверие', version: 2 };
+    assert.deepEqual((await request(qualityPath(person), 200, quality, masterCookie)).json, savedQuality);
+    assert.deepEqual((await request(qualityPath(person), 200, quality, masterCookie)).json, savedQuality);
+    await request(qualityPath(person), 409, { ...quality, quality: 'Устаревшее качество' }, masterCookie);
+    await request(qualityPath(secondMember), 200, { ...quality, quality: 'Решительность' }, masterCookie);
+    assert.deepEqual(await qualities(playerCookie, person), [...firstQualities, sceneQuality('Доверие')]);
+    assert.deepEqual(await qualities(secondCookie, secondMember), [...secondQualities, sceneQuality('Решительность')]);
+    assert.deepEqual(await qualities(unassignedCookie, unassigned), secondQualities);
     await request(viewScene, 404, closing, unassignedCookie);
     await request(viewScene, 204, closing, playerCookie);
     assert.ok(Number.isFinite(Date.parse(await sceneViewedAt(person))));
@@ -292,6 +320,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual(await scenesOnCard(playerCookie), [closedSceneEntry]);
     assert.deepEqual(await scenesOnCard(secondCookie), [secondSceneEntry]);
     assert.deepEqual(await scenesOnCard(unassignedCookie), []);
+    assert.deepEqual(await qualities(playerCookie, person), firstQualities);
+    assert.deepEqual(await qualities(secondCookie, secondMember), secondQualities);
 
     const reopening = { run: 1, version: 3 };
     const reopened = (await request(openScene, 200, reopening, masterCookie)).json;
@@ -302,11 +332,38 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal(current.version, 4);
     assert.equal(current.openedAt, reopened.openedAt);
     assert.deepEqual(await scenesOnCard(playerCookie), [{ ...closedSceneEntry, body: 'Личный фрагмент', viewVersion: 4 }]);
+    assert.deepEqual(await qualities(playerCookie, person), [...firstQualities, sceneQuality('Доверие')]);
+    assert.deepEqual(await qualities(secondCookie, secondMember), [...secondQualities, sceneQuality('Решительность')]);
+    await request(qualityPath(person), 409, { ...quality, version: 2 }, masterCookie);
+    await request(qualityPath(person), 200, { ...quality, sceneVersion: 4, version: 2, quality: 'Терпеливость' }, masterCookie);
+    await request(qualityPath(secondMember), 200, { ...quality, sceneVersion: 4, version: 2, quality: '' }, masterCookie);
+    assert.deepEqual(await qualities(playerCookie, person), [...firstQualities, sceneQuality('Терпеливость')]);
+    assert.deepEqual(await qualities(secondCookie, secondMember), secondQualities);
     await request(viewScene, 409, closing, playerCookie);
     assert.equal(await sceneViewedAt(person), null);
     await request(viewScene, 204, { run: 1, version: 4 }, playerCookie);
     assert.ok(Number.isFinite(Date.parse(await sceneViewedAt(person))));
     assert.equal(await sceneViewedAt(secondMember), null);
+  });
+
+  await t.test('Качества нескольких сцен сохраняются при правке и очищаются при сбросе', async () => {
+    const id = randomUUID();
+    const data = { id, run: 1, version: 0, name: 'Ясный день', members: [person, secondMember]
+      .map(characterId => ({ characterId, hint: '', body: 'Текст' })) };
+    await request(draft + '/scenes', 200, data, masterCookie);
+    await request(sceneOpenPath(id), 200, { run: 1, version: 1 }, masterCookie);
+    const path = draft + '/scenes/' + id + '/participants/' + person + '/quality';
+    await request(path, 200, { run: 1, version: 1, sceneVersion: 2, quality: 'Храбрость' }, masterCookie);
+    await request(draft + '/scenes/' + id + '/participants/' + secondMember + '/quality', 200,
+      { run: 1, version: 1, sceneVersion: 2, quality: 'Стойкость' }, masterCookie);
+    await request(draft + '/scenes', 200, { ...data, version: 2, members: [{ ...data.members[0], body: 'Другой текст' }] }, masterCookie);
+    await request(draft + '/scenes', 200, { ...data, version: 3 }, masterCookie);
+    const { json } = await request(draft, 200, undefined, masterCookie);
+    const restored = json.members.find((member: { sceneId: string; characterId: string }) => member.sceneId === id && member.characterId === secondMember);
+    assert.equal(restored.quality, '');
+    const qualities = [...firstQualities, sceneQuality('Терпеливость'), sceneQuality('Храбрость', id)];
+    assert.deepEqual(json.people.find((character: { id: string }) => character.id === person).qualities, qualities);
+    assert.deepEqual((await request(player + '/card', 200, undefined, playerCookie)).json.qualities, qualities);
   });
 
   await t.test('Неверные PIN, лимит и повтор открытия', async () => {
@@ -335,6 +392,11 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
 
   await t.test('Изображения, музыка и сброс репетиции', async () => {
     const { json } = await request(draft + '/reset', 200, { run: 1 }, masterCookie);
+    const reset = (await request(draft, 200, undefined, masterCookie)).json;
+    assert.ok(reset.members.every((member: { quality: string }) => member.quality === ''));
+    assert.deepEqual(reset.people.find((character: { id: string }) => character.id === person).qualities, firstQualities);
+    await request(draft + '/scenes/' + scene + '/participants/' + person + '/quality', 409,
+      { run: 1, version: 3, sceneVersion: 4, quality: 'Запоздавшее качество' }, masterCookie);
     await checkMediaContract(app, masterCookie, json.run);
   });
 

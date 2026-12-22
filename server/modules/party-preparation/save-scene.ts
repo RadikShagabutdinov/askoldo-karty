@@ -23,7 +23,8 @@ export async function saveScene(partyId: string, { id, version, run, name, membe
       oldMembers.delete(member.characterId);
       const unchanged = old && old.hint === member.hint && old.body === member.body && old.imageFile === imageFile;
       const memberVersion = old ? old.version + (unchanged ? 0 : 1) : 1;
-      rows.push({ ...member, partyId, sceneId: id, imageFile, version: memberVersion, viewedAt: old?.viewedAt ?? null });
+      rows.push({ ...member, partyId, sceneId: id, imageFile, version: memberVersion,
+        viewedAt: old?.viewedAt ?? null, quality: old?.quality ?? '' });
     }
     for (const removed of oldMembers.values()) await files.replace(removed.imageFile, undefined, 'image', true);
     if (version) await tx.delete(sceneMembers).where(eq(sceneMembers.sceneId, id));

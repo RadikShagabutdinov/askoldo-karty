@@ -1,6 +1,7 @@
-import { asc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { characters, db, memories, parties, sceneMembers, scenes } from '@server/shared/db';
 import { missing } from './party-records';
+import { characterQualities } from './character-qualities';
 
 const { codeHash, codeBox, partyId: characterParty, ...characterFields } = getTableColumns(characters);
 const { pinHash, pinAttempts, pinWindowStart, ...memoryFields } = getTableColumns(memories);
@@ -19,7 +20,19 @@ export function readParty(id: string) {
       .innerJoin(characters, eq(memories.characterId, characters.id)).where(eq(characterParty, id))
       .orderBy(asc(memories.name), asc(memories.id));
     const sceneList = await tx.select(sceneFields).from(scenes).where(eq(sceneParty, id)).orderBy(asc(scenes.name), asc(scenes.id));
-    const members = await tx.select(memberFields).from(sceneMembers).where(eq(memberParty, id));
-    return { ...party, people, memories: entries, scenes: sceneList, members };
+    const members = await tx.select(memberFields).from(sceneMembers)
+      .innerJoin(scenes, and(eq(scenes.id, sceneMembers.sceneId), eq(scenes.partyId, sceneMembers.partyId)))
+      .where(eq(memberParty, id)).orderBy(asc(scenes.name), asc(scenes.id), asc(sceneMembers.characterId));
+    const openScenes = new Set(sceneList.filter(scene => scene.openedAt).map(scene => scene.id));
+    const assigned = new Map<string, typeof members>();
+    for (const member of members) {
+      if (!openScenes.has(member.sceneId) || !member.quality) continue;
+      const list = assigned.get(member.characterId) ?? [];
+      list.push(member);
+      assigned.set(member.characterId, list);
+    }
+    return { ...party, people: people.map(({ trait1, trait2, ...person }) => ({ ...person,
+      qualities: characterQualities({ trait1, trait2 }, assigned.get(person.id) ?? [])
+    })), memories: entries, scenes: sceneList, members };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

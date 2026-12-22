@@ -16,7 +16,7 @@ export function resetParty(partyId: string, run: number) {
     await tx.update(memories).set({ openedAt: null, viewedAt: null, pinAttempts: 0, pinWindowStart: null })
       .where(inArray(memories.characterId, people));
     await tx.update(scenes).set({ openedAt: null }).where(eq(scenes.partyId, partyId));
-    await tx.update(sceneMembers).set({ viewedAt: null }).where(eq(sceneMembers.partyId, partyId));
+    await tx.update(sceneMembers).set({ viewedAt: null, quality: '' }).where(eq(sceneMembers.partyId, partyId));
     await tx.update(parties).set({ startedAt: null, run: run + 1 }).where(eq(parties.id, partyId));
     return { run: run + 1 };
   });

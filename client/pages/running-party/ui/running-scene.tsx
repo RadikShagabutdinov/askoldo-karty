@@ -3,6 +3,7 @@ import { MemoryEditor } from '@/features/edit-live-memory';
 import { SceneOpening } from '@/features/scene-opening';
 import { partyPath } from '@/shared/navigation';
 import { ActionLink, Back, Row } from '@/shared/ui';
+import { ParticipantQuality } from './participant-quality';
 
 export function RunningScene({ draft, scene, participantId, refresh }: {
   draft: Draft; scene: Scene; participantId?: string; refresh: () => Promise<void>;
@@ -19,8 +20,8 @@ export function RunningScene({ draft, scene, participantId, refresh }: {
       sceneVersion={scene.version} scene={{ path, participantNumber: person.number }} />;
   }
 
-  const memberIds = new Set(draft.members.filter(member => member.sceneId === scene.id).map(member => member.characterId));
-  const people = draft.people.filter(person => memberIds.has(person.id));
+  const members = new Map(draft.members.filter(member => member.sceneId === scene.id).map(member => [member.characterId, member]));
+  const people = draft.people.filter(person => members.has(person.id));
 
   return <>
     <Back path={scenesPath}>К сценам</Back>
@@ -32,8 +33,14 @@ export function RunningScene({ draft, scene, participantId, refresh }: {
     </div>
     <section>
       <h2>Участники</h2>
-      {people.length ? <div className="rows">{people.map(person => <Row key={person.id} title={'№ ' + person.number}
-        path={path + '/participants/' + person.id} />)}</div> : <p>У сцены нет участников.</p>}
+      {people.length ? <div className="rows">{people.map(person => {
+        const member = members.get(person.id)!;
+        return <div className="scene-participant" key={person.id}>
+          <Row title={'№ ' + person.number} path={path + '/participants/' + person.id}
+            detail={!scene.openedAt && member.quality ? 'Скрыто до открытия · ' + member.quality : undefined} />
+          {scene.openedAt && <ParticipantQuality member={member} scene={scene} number={person.number} run={draft.run} refresh={refresh} />}
+        </div>;
+      })}</div> : <p>У сцены нет участников.</p>}
     </section>
   </>;
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "scene_member" ADD COLUMN "quality" text DEFAULT '' NOT NULL;

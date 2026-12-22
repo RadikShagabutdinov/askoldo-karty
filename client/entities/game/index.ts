@@ -1,6 +1,6 @@
-export type { Character } from './model/character';
+export { baseTrait, type Character, type Quality } from './model/character';
 export { entryKey, entryTitle, type EditableEntry, type Memory, type PlayerEntry } from './model/memory';
-export { characterEntries, type Card, type Draft, type Party, type Scene } from './model/party';
+export { characterEntries, type Card, type Draft, type Member, type Party, type Scene } from './model/party';
 export { Availability } from './ui/availability';
 export { memoryProgress, MemoryProgress } from './ui/memory-progress';
 export { PinField } from './ui/pin-field';

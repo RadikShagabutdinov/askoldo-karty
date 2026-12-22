@@ -2,6 +2,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { db, memories, sceneMembers, scenes } from '@server/shared/db';
 import { memoryAvailable, sceneAvailable } from '@server/shared/media/read-image';
 import { playerCharacterQuery } from '@server/modules/auth';
+import { characterQualities } from '@server/modules/party-preparation';
 
 export function readCard(partyId: string, token: string) {
   return db.transaction(async tx => {
@@ -19,6 +20,7 @@ export function readCard(partyId: string, token: string) {
       .orderBy(asc(memories.kind), asc(memories.name), asc(memories.id));
     const assigned = await tx.select({
       id: scenes.id, name: scenes.name, hint: sceneMembers.hint,
+      quality: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.quality} end`,
       image: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.imageFile} end`,
       viewVersion: scenes.version,
       body: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.body} end`
@@ -27,10 +29,11 @@ export function readCard(partyId: string, token: string) {
       .where(and(eq(sceneMembers.characterId, person.id), eq(sceneMembers.partyId, partyId)))
       .orderBy(asc(scenes.name), asc(scenes.id));
     return {
-      status: 'started', run: person.run, number: person.number, trait1: person.trait1, trait2: person.trait2,
+      status: 'started', run: person.run, number: person.number,
+      qualities: characterQualities(person, assigned.map(({ id, quality }) => ({ sceneId: id, quality }))),
       entries: [
         ...entries,
-        ...assigned.map(entry => ({ ...entry, kind: 'scene' as const, itemNumber: null }))
+        ...assigned.map(({ quality, ...entry }) => ({ ...entry, kind: 'scene' as const, itemNumber: null }))
       ].map(({ body, image, viewVersion, ...entry }) => body === null ? entry : { ...entry, body, viewVersion, ...(image && { image }) })
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });

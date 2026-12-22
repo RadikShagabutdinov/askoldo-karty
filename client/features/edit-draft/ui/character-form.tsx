@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { masterPartyApi, masterRequest, PlayerCodeField, type Character } from '@/entities/game';
+import { baseTrait, masterPartyApi, masterRequest, PlayerCodeField, type Character } from '@/entities/game';
 import { go, partyPath } from '@/shared/navigation';
 import { Field, Back, Message, SubmitForm } from '@/shared/ui';
 
@@ -17,8 +17,8 @@ export function CharacterForm({ person, run, refresh }: { person?: Character; ru
       go(path + '/' + id);
     }}>
       <Field label="Номер персонажа" name="number" defaultValue={original?.number} required pattern="[0-9]+" inputMode="numeric" maxLength={32} />
-      <Field label="Первая черта" name="trait1" defaultValue={original?.trait1} maxLength={256} />
-      <Field label="Вторая черта" name="trait2" defaultValue={original?.trait2} maxLength={256} />
+      <Field label="Первая черта" name="trait1" defaultValue={baseTrait(original, 1)} maxLength={256} />
+      <Field label="Вторая черта" name="trait2" defaultValue={baseTrait(original, 2)} maxLength={256} />
       <PlayerCodeField label={original?.hasCode ? 'Новый секретный код (4 цифры)' : 'Секретный код (4 цифры)'} autoComplete="new-password" />
       {original?.hasCode && <small>Оставьте поле пустым, чтобы сохранить прежний код.</small>}
     </SubmitForm>

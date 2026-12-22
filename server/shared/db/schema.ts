@@ -76,6 +76,7 @@ export const sceneMembers = pgTable('scene_member', {
   characterId: uuid('character_id').notNull(),
   hint: text().notNull(),
   body: text().notNull(),
+  quality: text().notNull().default(''),
   viewedAt: timestamp('viewed_at', { withTimezone: true }),
   version: integer().notNull().default(1)
 }, t => [

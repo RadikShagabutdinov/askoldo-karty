@@ -57,6 +57,13 @@
       "when": 1797926985218,
       "tag": "0007_flawless_hawkeye",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797928720147,
+      "tag": "0008_mighty_blonde_phantom",
+      "breakpoints": true
     }
   ]
 }

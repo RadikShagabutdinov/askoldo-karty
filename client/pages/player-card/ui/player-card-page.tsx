@@ -20,7 +20,7 @@ export function PlayerCardPage({ card }: { card: Extract<Card, { status: 'starte
           {card.number}
         </span>
       </h1>
-      <p className="character-traits">{[card.trait1, card.trait2].filter(Boolean).join(' · ') || 'Черты пока не указаны'}</p>
+      <p className="character-traits">{card.qualities.map(quality => quality.name).join(' · ') || 'Черты пока не указаны'}</p>
     </div>
     <section className="player-memories" aria-labelledby="memories-heading">
       <h2 id="memories-heading">Мои воспоминания</h2>

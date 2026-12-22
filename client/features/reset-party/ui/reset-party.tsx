@@ -37,7 +37,7 @@ export function ResetParty({ run, refresh, open, onOpenChange, restoreFocus }: {
         event.preventDefault();
         restoreFocus();
       }}>
-      <p>Партия вернётся в ожидание старта. Предметы, сцены и музыкальные ячейки закроются.</p>
+      <p>Партия вернётся в ожидание старта. Предметы, сцены и музыкальные ячейки закроются. Полученные за сцены качества удалятся.</p>
       <p>Персонажи, ссылка, коды, вложения и исправленные тексты сохранятся.</p>
     </ConfirmationContent>
   </AlertDialog>;

@@ -131,6 +131,14 @@ h2 small { font: normal 1rem/1.4 sans-serif; }
 .list-row > svg, .list-row-end { flex: none; color: var(--soft); }
 .list-row-end { display: flex; align-items: center; gap: .5rem; }
 .scene-status { margin-block: .625rem; }
+.scene-participant { min-width: 0; border-bottom: 1px solid var(--edge); }
+.scene-participant > .list-row { border-bottom: 0; }
+.scene-participant > form { margin: .25rem 0 .85rem; gap: .6rem; }
+.scene-participant > form > .game-button { justify-self: start; }
+.scene-participant-quality { display: flex; align-items: center; gap: .5rem; padding-bottom: .35rem; }
+.scene-participant-quality > p { flex: 1; min-width: 0; overflow-wrap: anywhere; margin: 0; }
+.scene-participant-quality > .game-button { flex: none; }
+.character-quality-list { overflow-wrap: anywhere; }
 .music-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; }
 .music-details { min-width: 0; }
 .music-actions { display: grid; gap: .4rem; justify-items: start; min-width: 0; }
