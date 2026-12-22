@@ -75,8 +75,7 @@ export const playerGameplayRoutes = new Hono<PartyContext>()
       await lockParty(tx, party, 'share');
       const [person] = await playerCharacterQuery(tx, token, party);
       if (!person) throw new ApiError(401, 'Войдите в партию.');
-      if (!person.startedAt) throw new ApiError(404, 'Изображение недоступно.');
-      return readImage(tx, party, c.req.param('file'), person.id);
+      return readImage(tx, party, c.req.param('file'), person);
     });
   })
   .get('/card', async c => {

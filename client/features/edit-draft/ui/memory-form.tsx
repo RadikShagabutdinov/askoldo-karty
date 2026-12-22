@@ -16,7 +16,7 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
     <Back path={path}>{slot ? 'К музыке партии' : 'К персонажу № ' + person.number}</Back>
     <h1>{original ? 'Правка воспоминания' : 'Новое воспоминание'}</h1>
     {started && memory && <p className="memory-progress-details">
-      <MemoryProgress available={memory.kind === 'free' || Boolean(memory.openedAt)} viewedAt={memory.viewedAt} />
+      <MemoryProgress available={memory.available} viewedAt={memory.viewedAt} />
     </p>}
     {(original?.id !== memory?.id || original?.version !== memory?.version) && <Message role="status">Воспоминание уже изменилось. Откройте его заново, чтобы увидеть сохранённый вариант.</Message>}
     {slot && <p className="subtitle">№ {person.number} · {baseTrait(person, slot)}</p>}

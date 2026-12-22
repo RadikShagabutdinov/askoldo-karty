@@ -29,6 +29,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   const unassigned = randomUUID();
   const free = randomUUID();
   const item = randomUUID();
+  const secondFree = randomUUID();
+  const secondLater = randomUUID();
   const scene = randomUUID();
   const baseQuality = (name: string, slot: 1 | 2) => ({ name, source: 'base', slot });
   const sceneQuality = (name: string, sceneId = scene) => ({ name, source: 'scene', sceneId });
@@ -151,6 +153,9 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await request(draft + '/characters/' + other + '/code', 404, undefined, masterCookie);
     const memories = draft + '/characters/' + person + '/memories';
     await request(memories, 200, { id: free, run: 1, version: 0, kind: 'free', name: 'Мелодия', hint: '', body: 'Свободный текст', pin: '' }, masterCookie);
+    const secondMemories = draft + '/characters/' + secondMember + '/memories';
+    await request(secondMemories, 200, { id: secondLater, run: 1, version: 0, kind: 'free', name: 'Ясность', hint: 'Позже', body: 'Второй текст', pin: '' }, masterCookie);
+    await request(secondMemories, 200, { id: secondFree, run: 1, version: 0, kind: 'free', name: 'Начало', hint: '', body: 'Базовый текст второго игрока', pin: '' }, masterCookie);
     await request(memories, 200, { id: item, run: 1, version: 0, kind: 'item', name: 'Ключ', hint: 'На столе', body: 'Личный предмет', itemNumber: '9', pin }, masterCookie);
     await request(draft + '/scenes', 200, { id: scene, run: 1, version: 0, name: 'У окна',
       members: [
@@ -189,12 +194,20 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     }
     playerCookie = session((await request(player + '/login', 204, credentials)).response, '__Host-askoldo_player');
     otherCookie = session((await request(player + '/login', 204, { ...credentials, number: '8' })).response, '__Host-askoldo_player');
-    assert.deepEqual((await request(player + '/card', 200, undefined, playerCookie)).json, { status: 'waiting' });
+    for (const [cookie, baseId] of [[playerCookie, free], [otherCookie, secondFree]]) {
+      const { json: card } = await request(player + '/card', 200, undefined, cookie);
+      assert.equal(card.status, 'intro');
+      assert.deepEqual(card.entries.filter((entry: { body?: string }) => entry.body !== undefined)
+        .map((entry: { id: string }) => entry.id), [baseId]);
+    }
+    await request(viewPath('free', secondFree), 204, { run: 1, version: 1 }, otherCookie);
+    await request(viewPath('free', secondLater), 409, { run: 1, version: 1 }, otherCookie);
+    await request(viewPath('free', secondFree), 404, { run: 1, version: 1 }, playerCookie);
     await request(cabinet, 401, undefined, playerCookie);
     await request(draft, 401, undefined, playerCookie);
     await request(draft + '/start', 401, { run: 1 }, playerCookie);
     await request(open, 409, { run: 1, pin }, playerCookie);
-    await request(viewPath('free', free), 409, { run: 1, version: 1 }, playerCookie);
+    await request(viewPath('item', item), 409, { run: 1, version: 1 }, playerCookie);
     for (let index = 0; index < 4; index++) await request(player + '/login', 401, { ...credentials, code: '9999' });
     assert.equal((await request(player + '/login', 429, credentials)).response.headers.get('Retry-After'), '60');
   });
@@ -211,6 +224,21 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual((await request(entry, 200, edit, masterCookie)).json, { version: 2 });
     assert.deepEqual((await request(entry, 200, edit, masterCookie)).json, { version: 2 });
     await request(entry, 409, { ...edit, body: 'Старая версия' }, masterCookie);
+    const intro = (await request(player + '/card', 200, undefined, playerCookie)).json;
+    assert.equal(intro.status, 'intro');
+    assert.deepEqual(intro.entries.filter((entry: { body?: string }) => entry.body !== undefined)
+      .map((entry: { id: string }) => entry.id), [free]);
+    assert.equal(intro.entries.find((entry: { id: string }) => entry.id === item).hint, '');
+    assert.equal((await request(player + '/card', 200, undefined, otherCookie)).json.status, 'intro');
+    await request(open, 409, { run: 1, pin }, playerCookie);
+    await request(viewPath('free', secondLater), 409, { run: 1, version: 1 }, otherCookie);
+    // Move the disposable database clock reference across the real ten-minute threshold.
+    await connection`update party set started_at = clock_timestamp() - interval '9 minutes 50 seconds'`;
+    assert.equal((await request(player + '/card', 200, undefined, otherCookie)).json.status, 'intro');
+    await connection`update party set started_at = clock_timestamp() - interval '10 minutes'`;
+    const later = (await request(player + '/card', 200, undefined, otherCookie)).json;
+    assert.equal(later.status, 'started');
+    assert.equal(later.entries.find((entry: { id: string }) => entry.id === secondLater).body, 'Второй текст');
     const { json } = await request(player + '/card', 200, undefined, playerCookie);
     assert.deepEqual(json, { status: 'started', run: 1, number: '7', qualities: firstQualities, completionNotice: null, entries: [
       { id: free, kind: 'free', name: 'Мелодия', hint: '', itemNumber: null, body: 'Свободный текст', viewVersion: 1 },

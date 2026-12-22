@@ -4,6 +4,8 @@ import { readdirSync } from 'node:fs';
 import type { createApp } from '@server/app';
 
 export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>, 'request'>, master: string, run: number) {
+  const { connection } = await import('@server/shared/db');
+  const finishIntroduction = () => connection`update party set started_at = clock_timestamp() - interval '10 minutes'`;
   const admin = '/api/admin/party';
   const player = '/api/player';
   const people = [randomUUID(), randomUUID()];
@@ -66,7 +68,7 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   const before = await draft();
   await request(admin + '/scenes', 200, master, { ...sceneData, name: 'В окне', version: 1 });
   const saved = await draft();
-  type Entry = { id: string; imageFile: string; audioFile: string; openedAt: string | null; viewedAt: string | null; version: number };
+  type Entry = { id: string; characterId: string; imageFile: string; audioFile: string; openedAt: string | null; viewedAt: string | null; version: number; kind: string; available: boolean };
   type Member = { sceneId: string; characterId: string; imageFile: string; viewedAt: string | null; version: number };
   const row = (id: string): Entry => saved.memories.find((m: Entry) => m.id === id);
   const images: string[] = people.map(id => saved.members.find((m: { characterId: string }) => m.characterId === id).imageFile);
@@ -81,7 +83,7 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   const files = [row(first.id).imageFile, row(free).imageFile, row(item).imageFile, ...images];
   for (const file of files) {
     await getImage(file, 401, '');
-    await getImage(file, 404);
+    await getImage(file, file === row(free).imageFile ? 200 : 404);
     const response = await request(admin + '/images/' + file, 200, master);
     assert.equal(response.headers.get('Content-Type'), 'image/png');
     assert.deepEqual(await response.arrayBuffer(), await png.arrayBuffer());
@@ -96,17 +98,32 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await request(memoryPath(0), 409, master, { ...first, run: run - 1, version: 2 }, { audio });
   const closed = await card(cookies[0]);
   assert.deepEqual(closed.entries.find((entry: Entry) => entry.id === first.id), {
-    id: first.id, kind: 'music', name: 'Музыка · 1', hint: first.hint, itemNumber: null
+    id: first.id, kind: 'music', name: 'Музыка · 1', hint: '', itemNumber: null
   });
   assert.doesNotMatch(JSON.stringify(closed), /music\.yandex|У окна|audioFile|imageFile|trackUrl/);
   await request(viewPath('music', first.id), 409, cookies[0], { run, version: 2 });
   await getImage(row(free).imageFile, 200);
   for (const file of [row(item).imageFile, row(first.id).imageFile, ...images]) await getImage(file, 404);
-  await request(player + '/memories/' + first.id + '/open', 404, cookies[0], { run, pin: '2468' });
+  await request(player + '/memories/' + first.id + '/open', 409, cookies[0], { run, pin: '2468' });
   await request(openMusic, 400, master, { run });
   const [a, b] = await Promise.all([1, 2].map(() => request(openMusic, 200, master, { run, version: 2 })));
   assert.deepEqual(await a.json(), await b.json());
-  const opened = await card(await login(0));
+  const scenePath = admin + '/scenes/' + scene;
+  const openScene = scenePath + '/open';
+  const closeScene = scenePath + '/close';
+  await request(openScene, 200, master, { run, version: 2 });
+  const early = await card(await login(0));
+  assert.equal(early.status, 'intro');
+  assert.deepEqual(early.entries.filter((entry: { body?: string }) => entry.body !== undefined).map((entry: Entry) => entry.id), [free]);
+  await request(viewPath('music', first.id), 409, cookies[0], { run, version: 2 });
+  await request(viewPath('scene', scene), 409, cookies[1], { run, version: 3 });
+  await getImage(row(first.id).imageFile, 404);
+  await getImage(images[0], 404);
+  await getImage(images[1], 404, cookies[1]);
+  await request(player + '/memories/' + item + '/open', 409, cookies[0], { run, pin: '2468' });
+  await finishIntroduction();
+  await request(player + '/memories/' + first.id + '/open', 404, cookies[0], { run, pin: '2468' });
+  const opened = await card(cookies[0]);
   assert.equal(opened.entries.find((m: Entry) => m.id === first.id).image, row(first.id).imageFile);
   assert.equal(opened.entries.find((m: Entry) => m.id === otherSong).body, undefined);
   assert.equal(opened.entries.find((m: Entry) => m.id === first.id).viewVersion, 2);
@@ -124,9 +141,6 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await request(player + '/memories/' + item + '/open', 200, cookies[0], { run, pin: '2468' });
   await request(viewPath('item', item), 204, cookies[0], { run, version: 1 });
   await getImage(row(item).imageFile, 200);
-  const scenePath = admin + '/scenes/' + scene;
-  const openScene = scenePath + '/open';
-  const closeScene = scenePath + '/close';
   await request(openScene, 200, master, { run, version: 2 });
   for (const [index, cookie] of cookies.entries()) {
     await getImage(images[index], 200, cookie);
@@ -311,16 +325,17 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   assert.deepEqual(await repeatedReset.json(), { run: nextRun });
   const waiting = await draft();
   assert.deepEqual(waiting, {
-    ...beforeReset, startedAt: null, run: nextRun,
+    ...beforeReset, startedAt: null, run: nextRun, introductionLocked: true,
     people: beforeReset.people.map((person: { memoryComplete: boolean }) => ({ ...person, memoryComplete: false })),
-    memories: beforeReset.memories.map((m: Entry) => ({ ...m, openedAt: null, viewedAt: null })),
+    memories: beforeReset.memories.map((m: Entry) => ({ ...m, openedAt: null, viewedAt: null, available: beforeReset.memories.find((candidate: Entry) => candidate.characterId === m.characterId && candidate.kind === 'free')?.id === m.id })),
     scenes: beforeReset.scenes.map((s: { id: string }) => ({ ...s, openedAt: null })),
     members: beforeReset.members.map((m: Member) => ({ ...m, viewedAt: null, quality: '' }))
   });
-  assert.deepEqual(await card(cookies[0]), { status: 'waiting' });
+  assert.equal((await card(cookies[0])).status, 'intro');
+  assert.deepEqual((await card(cookies[0])).entries.filter((entry: { body?: string }) => entry.body !== undefined).map((entry: Entry) => entry.id), [free]);
   assert.deepEqual(await card(await login(1)), { status: 'waiting' });
-  assert.deepEqual(await card(lateCookie), { status: 'waiting' });
-  await request(player + '/images/' + row(free).imageFile, 404, cookies[0]);
+  assert.equal((await card(lateCookie)).status, 'intro');
+  await request(player + '/images/' + row(free).imageFile, 200, cookies[0]);
   await request(player + '/images/' + images[0], 404, cookies[0]);
   await getImage(editedSong.imageFile, 404);
   await getImage(lateFragment.image, 404, lateCookie);
@@ -348,9 +363,14 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   assert.ok(Number.isFinite(Date.parse((await draft()).memories.find((entry: Entry) => entry.id === free).viewedAt)));
   await request(player + '/images/' + editedSong.imageFile, 404, cookies[0]);
   assert.equal((await card(lateCookie)).entries.find((entry: Entry) => entry.id === lateFree.id).body, base.body);
+  await request(openItem, 409, cookies[0], { run: nextRun, pin: '2468' });
+  await request(reset, 200, master, { run });
+  assert.deepEqual(await (await request(start, 200, master, { run: nextRun })).json(), newStart);
+  await finishIntroduction();
+  const elapsedStart = (await draft()).startedAt;
   const itemOpened = await (await request(openItem, 200, cookies[0], { run: nextRun, pin: '2468' })).json();
   assert.equal(itemOpened.body, edit.body);
   await request(reset, 200, master, { run });
-  assert.deepEqual(await (await request(start, 200, master, { run: nextRun })).json(), newStart);
+  assert.deepEqual(await (await request(start, 200, master, { run: nextRun })).json(), { startedAt: elapsedStart });
   assert.equal((await draft()).memories.find((entry: Entry) => entry.id === item).openedAt, itemOpened.openedAt);
 }

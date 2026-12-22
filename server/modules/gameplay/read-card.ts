@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db, memories, sceneMembers, scenes } from '@server/shared/db';
-import { memoryAvailable, sceneAvailable } from '@server/shared/media/read-image';
+import { memoryAccess } from '@server/shared/db/memory-access';
 import { playerCharacterQuery } from '@server/modules/auth';
 import { characterQualities } from '@server/modules/party-preparation';
 
@@ -8,18 +8,21 @@ export function readCard(partyId: string, token: string) {
   return db.transaction(async tx => {
     const [person] = await playerCharacterQuery(tx, token, partyId);
     if (!person) return null;
-    if (!person.startedAt) return { status: 'waiting' };
+    const { locked, baseId, memoryAvailable, sceneAvailable } = await memoryAccess(tx, person);
+    if (!person.startedAt && !baseId) return { status: 'waiting' };
     const entries = await tx.select({
       id: memories.id, kind: memories.kind,
-      name: sql<string>`case when ${memories.kind} = 'music' and ${memories.openedAt} is null
-        then 'Музыка · ' || ${memories.traitSlot} else ${memories.name} end`, hint: memories.hint, itemNumber: memories.itemNumber,
+      name: sql<string>`case when ${memories.kind} = 'music' and not (${memoryAvailable})
+        then 'Музыка · ' || ${memories.traitSlot} else ${memories.name} end`,
+      hint: sql<string>`case when ${locked} and not (${memoryAvailable}) then '' else ${memories.hint} end`,
+      itemNumber: memories.itemNumber,
       image: sql<string | null>`case when ${memoryAvailable} then ${memories.imageFile} end`,
       viewVersion: memories.version,
       body: sql<string | null>`case when ${memoryAvailable} then ${memories.body} end`
     }).from(memories).where(eq(memories.characterId, person.id))
       .orderBy(asc(memories.kind), asc(memories.name), asc(memories.id));
     const assigned = await tx.select({
-      id: scenes.id, name: scenes.name, hint: sceneMembers.hint,
+      id: scenes.id, name: scenes.name, hint: sql<string>`case when ${locked} then '' else ${sceneMembers.hint} end`,
       quality: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.quality} end`,
       image: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.imageFile} end`,
       viewVersion: scenes.version,
@@ -29,8 +32,8 @@ export function readCard(partyId: string, token: string) {
       .where(and(eq(sceneMembers.characterId, person.id), eq(sceneMembers.partyId, partyId)))
       .orderBy(asc(scenes.name), asc(scenes.id));
     return {
-      status: 'started', run: person.run, number: person.number,
-      completionNotice: person.memoryComplete ? { message: person.completionMessage, read: person.completionMessageRead } : null,
+      status: locked ? 'intro' : 'started', run: person.run, number: person.number,
+      completionNotice: !locked && person.memoryComplete ? { message: person.completionMessage, read: person.completionMessageRead } : null,
       qualities: characterQualities(person, assigned.map(({ id, quality }) => ({ sceneId: id, quality }))),
       entries: [
         ...entries,

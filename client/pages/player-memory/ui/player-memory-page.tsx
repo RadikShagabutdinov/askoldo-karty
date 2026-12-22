@@ -4,8 +4,8 @@ import { Availability, MemoryImage, entryTitle, playerApi, PlayerConnectionError
 import { PinForm } from '@/features/open-item';
 import { Card } from '@/shared/ui';
 
-export function PlayerMemoryPage({ run, entry, refresh }: {
-  run: number; entry: PlayerEntry; refresh: () => Promise<void>;
+export function PlayerMemoryPage({ run, entry, introduction, refresh }: {
+  run: number; entry: PlayerEntry; introduction: boolean; refresh: () => Promise<void>;
 }) {
   const available = entry.body !== undefined;
   const { id, kind, viewVersion } = entry;
@@ -46,6 +46,8 @@ export function PlayerMemoryPage({ run, entry, refresh }: {
     {entry.hint && <p className="memory-copy">{entry.hint}</p>}
     {available ? <><Card className="memory-body memory-copy">{entry.body || 'Текст пока не добавлен.'}</Card>
       {entry.image && <MemoryImage src={playerApi + '/images/' + entry.image} />}</>
+      : introduction ? <p>Остальные воспоминания можно будет открывать через 10 минут после начала партии.</p>
+      : entry.kind === 'free' ? <p>Воспоминание пока недоступно.</p>
       : entry.kind === 'item' ? <PinForm run={run} key={entry.id} entryId={entry.id} refresh={refresh} />
       : <p>{entry.kind === 'music' ? 'Мастер откроет воспоминание, когда зазвучит песня.' : 'Мастер откроет воспоминание после отыгрыша сцены.'}</p>}
   </article>;

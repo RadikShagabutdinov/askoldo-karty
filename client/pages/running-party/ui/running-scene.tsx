@@ -27,6 +27,7 @@ export function RunningScene({ draft, scene, participantId, refresh }: {
     <Back path={scenesPath}>К сценам</Back>
     <h1>{scene.name}</h1>
     <p className="subtitle scene-status" role="status">{scene.openedAt ? 'Открыта' : 'Закрыта'}</p>
+    {scene.openedAt && draft.introductionLocked && <p className="subtitle">Игроки получат воспоминания через 10 минут после начала партии.</p>}
     <div className="section-head">
       <SceneOpening scene={scene} run={draft.run} refresh={refresh} />
       <ActionLink href={'#' + path + '/edit'}>Изменить сцену</ActionLink>

@@ -1,5 +1,6 @@
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { characters, db, memories, parties, sceneMembers, scenes } from '@server/shared/db';
+import { introductionLocked } from '@server/shared/db/memory-access';
 import { memoryComplete } from '@server/shared/db/memory-completion';
 import { missing } from './party-records';
 import { characterQualities } from './character-qualities';
@@ -24,16 +25,23 @@ export function readParty(id: string) {
     const members = await tx.select(memberFields).from(sceneMembers)
       .innerJoin(scenes, and(eq(scenes.id, sceneMembers.sceneId), eq(scenes.partyId, sceneMembers.partyId)))
       .where(eq(memberParty, id)).orderBy(asc(scenes.name), asc(scenes.id), asc(sceneMembers.characterId));
+    const locked = introductionLocked(party.startedAt);
+    const baseOwners = new Set<string>();
+    const entriesWithAccess = entries.map(memory => {
+      const base = memory.kind === 'free' && !baseOwners.has(memory.characterId);
+      if (base) baseOwners.add(memory.characterId);
+      return { ...memory, available: locked ? base : memory.kind === 'free' || Boolean(memory.openedAt) };
+    });
     const openScenes = new Set(sceneList.filter(scene => scene.openedAt).map(scene => scene.id));
     const assigned = new Map<string, typeof members>();
     for (const member of members) {
-      if (!openScenes.has(member.sceneId) || !member.quality) continue;
+      if (locked || !openScenes.has(member.sceneId) || !member.quality) continue;
       const list = assigned.get(member.characterId) ?? [];
       list.push(member);
       assigned.set(member.characterId, list);
     }
-    return { ...party, people: people.map(({ trait1, trait2, ...person }) => ({ ...person, memoryComplete: Boolean(party.startedAt && person.memoryComplete),
+    return { ...party, introductionLocked: locked, people: people.map(({ trait1, trait2, ...person }) => ({ ...person, memoryComplete: !locked && person.memoryComplete,
       qualities: characterQualities({ trait1, trait2 }, assigned.get(person.id) ?? [])
-    })), memories: entries, scenes: sceneList, members };
+    })), memories: entriesWithAccess, scenes: sceneList, members };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

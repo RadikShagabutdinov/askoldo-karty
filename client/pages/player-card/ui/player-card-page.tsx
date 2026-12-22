@@ -10,7 +10,7 @@ const memoryTypes = {
   scene: { label: 'Сцена', Icon: Clapperboard },
 };
 
-export function PlayerCardPage({ card }: { card: Extract<Card, { status: 'started' }> }) {
+export function PlayerCardPage({ card }: { card: Exclude<Card, { status: 'waiting' }> }) {
   const counts = { free: 0, music: 0, scene: 0 };
   return <>
     <div className="character-identity">
@@ -24,6 +24,7 @@ export function PlayerCardPage({ card }: { card: Extract<Card, { status: 'starte
     </div>
     <section className="player-memories" aria-labelledby="memories-heading">
       <h2 id="memories-heading">Мои воспоминания</h2>
+      {card.status === 'intro' && <p role="status">Остальные воспоминания можно будет открывать через 10 минут после начала партии.</p>}
       {card.entries.length ? <ul className="memory-grid" role="list">{card.entries.map(item => {
         const key = entryKey(item);
         const available = item.body !== undefined;

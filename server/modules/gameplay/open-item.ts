@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { verifyCode } from '@server/shared/codes';
 import { db, memories } from '@server/shared/db';
+import { introductionLocked, introductionMessage } from '@server/shared/db/memory-access';
 import { requireRun } from '@server/shared/http/party-run';
 import { playerCharacterQuery } from '@server/modules/auth';
 import { lockParty } from '@server/modules/party-preparation';
@@ -14,7 +15,7 @@ export function openItem(partyId: string, token: string, memoryId: string, pin: 
     const [person] = await playerCharacterQuery(tx, token, partyId);
     if (!person) return { status: 401, error: 'Войдите в партию.' } as const;
     requireRun(person.run, run);
-    if (!person.startedAt) return { status: 409, error: 'Дождитесь начала партии.' } as const;
+    if (introductionLocked(person.startedAt)) return { status: 409, error: introductionMessage } as const;
 
     const [memory] = await tx.select({
       body: memories.body, pinHash: memories.pinHash, openedAt: memories.openedAt,

@@ -31,25 +31,26 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
     }
   }
 
-  const entry = card?.status === 'started' && (card.entries.find(item => '#entry/' + entryKey(item) === hash) ??
+  const hasCard = card && card.status !== 'waiting';
+  const entry = hasCard && (card.entries.find(item => '#entry/' + entryKey(item) === hash) ??
     card.entries.find(item => item.kind !== 'scene' && /^#entry\/(?:free|item|music)\//.test(hash) &&
       hash.split('/')[2] === item.id));
   const activeEntry = entry ? entryKey(entry) : null;
-  const started = card?.status === 'started';
+  const showingCard = Boolean(hasCard);
   useEffect(() => {
-    if (!started || !hash.startsWith('#entry/') || location.hash !== hash) return;
+    if (!showingCard || !hash.startsWith('#entry/') || location.hash !== hash) return;
     const target = activeEntry ? '#entry/' + activeEntry : '#map';
     if (hash !== target) location.replace(target);
-  }, [activeEntry, hash, started]);
-  useScreenMotion(panel, started ? activeEntry ?? 'map' : null, entry ? 'memory' : 'return');
+  }, [activeEntry, hash, showingCard]);
+  useScreenMotion(panel, showingCard ? activeEntry ?? 'map' : null, entry ? 'memory' : 'return');
   useEffect(() => {
     if (activeEntry) document.getElementById('memory-title')?.focus({ preventScroll: true });
-    else if (started && previousEntry.current) {
+    else if (showingCard && previousEntry.current) {
       (document.getElementById('memory-' + previousEntry.current) ??
         document.getElementById('character-title'))?.focus();
     }
     previousEntry.current = activeEntry;
-  }, [activeEntry, started]);
+  }, [activeEntry, showingCard]);
 
   if (!card) return renderAccess(<>
     {error && <ConnectionMessage message={error} retry={refresh} />}
@@ -57,14 +58,14 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
     {card === null && <PlayerLoginPage refresh={refresh} />}
   </>);
 
-  return <GameShell logout={logout} leaving={leaving} map={started && !entry} compact panelRef={panel}
+  return <GameShell logout={logout} leaving={leaving} map={showingCard && !entry} compact panelRef={panel}
     back={entry && <Back path="map">К карте</Back>}
     notification={card.status === 'started' && card.completionNotice &&
       <CompletionNotice key={card.run + '/' + card.number} run={card.run} notice={card.completionNotice} refresh={refresh} />}>
     {(error || notice) && <ConnectionMessage message={notice || error} retry={notice ? logout : refresh} />}
     {card?.status === 'waiting' && <PlayerWaitingPage />}
-    {card?.status === 'started' && (entry
-      ? <PlayerMemoryPage key={card.run} run={card.run} entry={entry} refresh={refresh} />
+    {card.status !== 'waiting' && (entry
+      ? <PlayerMemoryPage key={card.run} run={card.run} entry={entry} introduction={card.status === 'intro'} refresh={refresh} />
       : <PlayerCardPage card={card} />)}
   </GameShell>;
 }

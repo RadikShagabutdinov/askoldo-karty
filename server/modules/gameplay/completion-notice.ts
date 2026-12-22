@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { playerCharacterQuery } from '@server/modules/auth';
 import { lockParty } from '@server/modules/party-preparation';
 import { characters, db, parties } from '@server/shared/db';
+import { introductionLocked } from '@server/shared/db/memory-access';
 import { ApiError } from '@server/shared/http';
 import { requireRun } from '@server/shared/http/party-run';
 
@@ -20,7 +21,7 @@ export function acknowledgeCompletion(partyId: string, token: string, run: numbe
     const [person] = await playerCharacterQuery(tx, token, partyId);
     if (!person) throw new ApiError(401, 'Войдите в партию.');
     requireRun(person.run, run);
-    if (!person.startedAt || !person.memoryComplete) throw new ApiError(409, 'Память ещё не восстановлена полностью.');
+    if (introductionLocked(person.startedAt) || !person.memoryComplete) throw new ApiError(409, 'Память ещё не восстановлена полностью.');
     await tx.update(characters).set({ completionMessageRead: true }).where(eq(characters.id, person.id));
   });
 }
