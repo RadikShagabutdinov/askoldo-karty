@@ -1,3 +1,4 @@
+import { CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { Draft } from '@/entities/game';
 import { partyPath } from '@/shared/navigation';
@@ -14,8 +15,14 @@ export function PartyPlayers({ draft }: { draft: Draft }) {
     {draft.people.length > 0
       ? <Field label="Найти по номеру" type="search" inputMode="numeric" value={filter} onChange={e => setFilter(e.target.value)} />
       : <p>В партии пока нет игроков.</p>}
-    <div className="rows">{visible.map(person => <Row key={person.id} title={'№ ' + person.number}
-      path={path + '/' + person.id} detail={person.qualities.map(quality => quality.name).join(' · ')} />)}</div>
+    <div className="rows">{visible.map(person => {
+      const qualities = person.qualities.map(quality => quality.name).join(' · ');
+      return <Row key={person.id} title={'№ ' + person.number} path={path + '/' + person.id}
+        detail={person.memoryComplete ? <>
+          {qualities}
+          <span className="completion-status"><CircleCheck aria-hidden="true" />Вся память открыта</span>
+        </> : qualities} />;
+    })}</div>
     {!visible.length && needle && <p>Совпадений нет.</p>}
   </>;
 }

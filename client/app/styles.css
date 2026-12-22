@@ -488,8 +488,8 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .confirmation-description { font: inherit; overflow-wrap: anywhere; }
 .confirmation-description > p:first-child { margin-top: .85rem; }
 .confirmation-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
-.password-form { margin-top: .85rem; gap: .75rem; }
-.password-form .confirmation-actions { margin-top: 0; }
+.password-form, .completion-message-form { margin-top: .85rem; gap: .75rem; }
+:is(.password-form, .completion-message-form) .confirmation-actions { margin-top: 0; }
 @media (prefers-contrast: more) {
   .confirmation-dialog { border-color: var(--soft); }
   .confirmation-description { color: var(--ink); }
@@ -510,3 +510,18 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 @keyframes tab-exit { to { opacity: 0; transform: translateX(var(--tab-out-x)); } }
 @keyframes tab-enter { from { opacity: 0; transform: translateX(var(--tab-in-x)); } }
 .cabinet-shell, .game-shell:has(.access-tabs) { overflow-x: clip; }
+
+.game-toolbar .completion-notice-trigger {
+  position: relative; flex: 0 0 44px; width: 44px; padding: 0; margin-inline-start: auto;
+}
+.game-toolbar .completion-notice-trigger + .game-exit { margin-inline-start: 0; }
+.game-toolbar .completion-notice-trigger[data-unread="true"] { color: var(--window-light); border-color: var(--window-light); }
+.completion-notice-dot {
+  position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--window-light); animation: completion-notice-pulse 1.5s ease-in-out infinite;
+}
+@keyframes completion-notice-pulse { 50% { opacity: .35; transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .completion-notice-dot { animation: none; } }
+.completion-notice-copy { margin-block: .85rem; font: inherit; color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.completion-status { display: flex; align-items: center; gap: .35rem; color: #b7ebc9; font-weight: 600; }
+.completion-status svg { flex: 0 0 1rem; width: 1rem; height: 1rem; }

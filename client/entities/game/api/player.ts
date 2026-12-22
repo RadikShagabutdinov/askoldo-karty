@@ -46,3 +46,7 @@ export function openItem(entryId: string, run: number, pin: FormDataEntryValue |
 export function viewEntry(kind: PlayerEntry['kind'], entryId: string, run: number, version: number) {
   return playerRequest<void>(playerApi + '/entries/' + kind + '/' + entryId + '/view', { run, version });
 }
+
+export function acknowledgeCompletion(run: number) {
+  return playerRequest<void>(playerApi + '/completion-message/read', { run });
+}

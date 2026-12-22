@@ -17,6 +17,7 @@ export const parties = pgTable('party', {
   id: uuid().primaryKey(),
   name: text().notNull(),
   run: integer().notNull().default(1),
+  completionMessage: text('completion_message').notNull().default('Вы восстановили всю свою память! Все воспоминания и события вашего персонажа открыты.'),
   startedAt: timestamp('started_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 }, () => [uniqueIndex('single_party').on(sql`(true)`)]);
@@ -29,6 +30,7 @@ export const characters = pgTable('character', {
   trait2: text().notNull().default(''),
   codeHash: text('code_hash'),
   codeBox: text('code_box'),
+  completionMessageRead: boolean('completion_message_read').notNull().default(false),
   version: integer().notNull().default(1)
 }, t => [
   unique('character_party_number').on(t.partyId, t.number),

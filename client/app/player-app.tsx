@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { entryKey, loadPlayerCard, logoutPlayer } from '@/entities/game';
+import { CompletionNotice } from '@/features/completion-notice';
 import { PlayerLoginPage, PlayerWaitingPage } from '@/pages/player-access';
 import { PlayerCardPage } from '@/pages/player-card';
 import { PlayerMemoryPage } from '@/pages/player-memory';
@@ -57,7 +58,9 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
   </>);
 
   return <GameShell logout={logout} leaving={leaving} map={started && !entry} compact panelRef={panel}
-    back={entry && <Back path="map">К карте</Back>}>
+    back={entry && <Back path="map">К карте</Back>}
+    notification={card.status === 'started' && card.completionNotice &&
+      <CompletionNotice key={card.run + '/' + card.number} run={card.run} notice={card.completionNotice} refresh={refresh} />}>
     {(error || notice) && <ConnectionMessage message={notice || error} retry={notice ? logout : refresh} />}
     {card?.status === 'waiting' && <PlayerWaitingPage />}
     {card?.status === 'started' && (entry

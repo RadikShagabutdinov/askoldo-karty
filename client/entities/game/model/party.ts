@@ -5,10 +5,12 @@ export type Party = { name: string; startedAt: string | null };
 export type Scene = { id: string; name: string; version: number; openedAt: string | null };
 export type Member = { characterId: string; sceneId: string; imageFile: string | null; hint: string; body: string; quality: string; version: number;
   viewedAt: string | null };
-export type Draft = Party & { run: number; people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };
+export type Draft = Party & { run: number; completionMessage: string; people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };
+
+export type CompletionMessage = { message: string; read: boolean };
 
 export type Card = { status: 'waiting' } | {
-  status: 'started'; run: number; number: string; qualities: Quality[]; entries: PlayerEntry[];
+  status: 'started'; run: number; number: string; qualities: Quality[]; completionNotice: CompletionMessage | null; entries: PlayerEntry[];
 };
 
 export function characterEntries(draft: Draft, characterId: string): EditableEntry[] {

@@ -1,0 +1,2 @@
+ALTER TABLE "character" ADD COLUMN "completion_message_read" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "party" ADD COLUMN "completion_message" text DEFAULT 'Вы восстановили всю свою память! Все воспоминания и события вашего персонажа открыты.' NOT NULL;

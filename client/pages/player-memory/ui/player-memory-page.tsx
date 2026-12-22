@@ -18,7 +18,10 @@ export function PlayerMemoryPage({ run, entry, refresh }: {
       pending = true;
       try {
         await viewEntry(kind, id, run, viewVersion);
-        done = true;
+        if (!done) {
+          done = true;
+          void refresh();
+        }
       } catch (error) {
         if (!(error instanceof PlayerConnectionError)) done = true;
       } finally {
@@ -33,7 +36,7 @@ export function PlayerMemoryPage({ run, entry, refresh }: {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', record);
     };
-  }, [available, id, kind, run, viewVersion]);
+  }, [available, id, kind, run, viewVersion, refresh]);
   const StatusIcon = available ? LockOpen : Lock;
   return <article className="player-memory">
     <p className="memory-status" data-locked={!available}>

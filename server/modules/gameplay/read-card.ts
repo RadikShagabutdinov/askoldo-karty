@@ -30,6 +30,7 @@ export function readCard(partyId: string, token: string) {
       .orderBy(asc(scenes.name), asc(scenes.id));
     return {
       status: 'started', run: person.run, number: person.number,
+      completionNotice: person.memoryComplete ? { message: person.completionMessage, read: person.completionMessageRead } : null,
       qualities: characterQualities(person, assigned.map(({ id, quality }) => ({ sceneId: id, quality }))),
       entries: [
         ...entries,

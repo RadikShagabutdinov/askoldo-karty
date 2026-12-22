@@ -1,27 +1,29 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Ellipsis } from 'lucide-react';
 import { Popover } from 'radix-ui';
+import { CompletionMessageEditor } from '@/features/completion-notice';
 import { ChangeMasterPassword } from '@/features/change-master-password';
 import { ResetParty } from '@/features/reset-party';
 import { useStartParty } from '@/features/start-party';
 import { Button, Message } from '@/shared/ui';
 
-export function PartyControls({ run, started, screen, refresh, trigger, onPasswordChanged }: {
+export function PartyControls({ run, started, screen, completionMessage, refresh, trigger, onPasswordChanged }: {
   run: number;
   started: boolean;
   screen: string;
+  completionMessage: string;
   refresh: () => Promise<void>;
   trigger: RefObject<HTMLButtonElement | null>;
   onPasswordChanged: (changed: boolean) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dialog, setDialog] = useState<'reset' | 'password' | null>(null);
+  const [dialog, setDialog] = useState<'reset' | 'password' | 'completion' | null>(null);
   const openingDialog = useRef(false);
   const { start, busy, retry, error, incomplete } = useStartParty(run, refresh);
 
   useEffect(() => { setMenuOpen(false); }, [started, screen]);
 
-  function openDialog(next: 'reset' | 'password') {
+  function openDialog(next: 'reset' | 'password' | 'completion') {
     openingDialog.current = true;
     setMenuOpen(false);
     setDialog(next);
@@ -53,6 +55,7 @@ export function PartyControls({ run, started, screen, refresh, trigger, onPasswo
               № {person.number} · {person.fields.join(', ')}
             </li>)}</ul>}
           </>}
+          <Button variant="secondary" onClick={() => openDialog('completion')}>Сообщение о восстановлении памяти</Button>
           <Button variant="secondary" onClick={() => openDialog('password')}>Сменить пароль</Button>
         </Popover.Content>
       </Popover.Portal>
@@ -60,6 +63,8 @@ export function PartyControls({ run, started, screen, refresh, trigger, onPasswo
     {started && <ResetParty run={run} refresh={refresh} open={dialog === 'reset'}
       onOpenChange={next => setDialog(next ? 'reset' : null)}
       restoreFocus={() => trigger.current?.focus()} />}
+    {dialog === 'completion' && <CompletionMessageEditor run={run} message={completionMessage} refresh={refresh}
+      close={() => setDialog(null)} restoreFocus={() => trigger.current?.focus()} />}
     <ChangeMasterPassword open={dialog === 'password'} onOpenChange={next => setDialog(next ? 'password' : null)}
       onChanged={() => onPasswordChanged(true)} restoreFocus={() => trigger.current?.focus()} />
   </>;

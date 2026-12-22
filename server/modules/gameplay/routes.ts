@@ -15,9 +15,14 @@ import { resetParty } from './reset-party';
 import { saveQuality } from './save-quality';
 import { setSceneOpen } from './set-scene-open';
 import { startParty } from './start-party';
+import { acknowledgeCompletion, saveCompletionMessage } from './completion-notice';
 import { viewEntry } from './view-entry';
 
 export const masterGameplayRoutes = new Hono<PartyContext>()
+  .post('/completion-message', async c => {
+    const { run, message } = await form(c);
+    return c.json(await saveCompletionMessage(c.get('partyId'), readRun(run), field(message, 'Сообщение', true, 4000).trim()));
+  })
   .post('/music/:entry/open', async c => {
     const { run, version } = await form(c);
     return c.json(await openMusic(c.get('partyId'), uuid(c.req.param('entry')), readRun(run), readVersion(version)));
@@ -79,6 +84,12 @@ export const playerGameplayRoutes = new Hono<PartyContext>()
     if (!token) return c.json({ error: 'Войдите в партию.' }, 401);
     const card = await readCard(c.get('partyId'), token);
     return card ? c.json(card) : c.json({ error: 'Войдите в партию.' }, 401);
+  })
+  .post('/completion-message/read', bodyLimit({ maxSize: 4096 }), async c => {
+    const token = readPlayerToken(c);
+    if (!token) throw new ApiError(401, 'Войдите в партию.');
+    await acknowledgeCompletion(c.get('partyId'), token, readRun((await form(c)).run));
+    return c.body(null, 204);
   })
   .post('/entries/:kind/:id/view', bodyLimit({ maxSize: 4096 }), async c => {
     const token = readPlayerToken(c);

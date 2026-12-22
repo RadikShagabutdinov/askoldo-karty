@@ -1,3 +1,4 @@
+import { CircleCheck } from 'lucide-react';
 import { memoryProgress, type Character, type Draft, type EditableEntry } from '@/entities/game';
 import { MemoryEditor } from '@/features/edit-live-memory';
 import { PlayerCode } from '@/features/reveal-player-code';
@@ -18,6 +19,7 @@ export function RunningCharacter({ draft, person, entries, entry, refresh }: {
     <Back path={base + '/characters'}>К игрокам</Back>
     <h1>Персонаж № {person.number}</h1>
     <p className="subtitle character-quality-list">{person.qualities.map(quality => quality.name).join(' · ') || 'Черты пока не указаны'}</p>
+    {person.memoryComplete && <p className="completion-status"><CircleCheck aria-hidden="true" />Вся память открыта</p>}
     <ActionLink href={'#' + path + '/edit'}>Изменить карточку</ActionLink>
     <PlayerCode key={person.id + '/' + person.version} person={person} />
     <section>

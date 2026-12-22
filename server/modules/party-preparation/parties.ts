@@ -1,19 +1,20 @@
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { characters, db, memories, parties, sceneMembers, scenes } from '@server/shared/db';
+import { memoryComplete } from '@server/shared/db/memory-completion';
 import { missing } from './party-records';
 import { characterQualities } from './character-qualities';
 
-const { codeHash, codeBox, partyId: characterParty, ...characterFields } = getTableColumns(characters);
+const { codeHash, codeBox, partyId: characterParty, completionMessageRead, ...characterFields } = getTableColumns(characters);
 const { pinHash, pinAttempts, pinWindowStart, ...memoryFields } = getTableColumns(memories);
 const { partyId: sceneParty, ...sceneFields } = getTableColumns(scenes);
 const { partyId: memberParty, ...memberFields } = getTableColumns(sceneMembers);
 
 export function readParty(id: string) {
   return db.transaction(async tx => {
-    const [party] = await tx.select({ name: parties.name, startedAt: parties.startedAt, run: parties.run })
+    const [party] = await tx.select({ name: parties.name, startedAt: parties.startedAt, run: parties.run, completionMessage: parties.completionMessage })
       .from(parties).where(eq(parties.id, id));
     if (!party) missing();
-    const people = await tx.select({ ...characterFields, hasCode: sql<boolean>`${codeBox} is not null` })
+    const people = await tx.select({ ...characterFields, memoryComplete, hasCode: sql<boolean>`${codeBox} is not null` })
       .from(characters).where(eq(characterParty, id))
       .orderBy(sql`length(${characters.number})`, asc(characters.number));
     const entries = await tx.select(memoryFields).from(memories)
@@ -31,7 +32,7 @@ export function readParty(id: string) {
       list.push(member);
       assigned.set(member.characterId, list);
     }
-    return { ...party, people: people.map(({ trait1, trait2, ...person }) => ({ ...person,
+    return { ...party, people: people.map(({ trait1, trait2, ...person }) => ({ ...person, memoryComplete: Boolean(party.startedAt && person.memoryComplete),
       qualities: characterQualities({ trait1, trait2 }, assigned.get(person.id) ?? [])
     })), memories: entries, scenes: sceneList, members };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });

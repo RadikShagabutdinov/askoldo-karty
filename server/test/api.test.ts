@@ -212,7 +212,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual((await request(entry, 200, edit, masterCookie)).json, { version: 2 });
     await request(entry, 409, { ...edit, body: 'Старая версия' }, masterCookie);
     const { json } = await request(player + '/card', 200, undefined, playerCookie);
-    assert.deepEqual(json, { status: 'started', run: 1, number: '7', qualities: firstQualities, entries: [
+    assert.deepEqual(json, { status: 'started', run: 1, number: '7', qualities: firstQualities, completionNotice: null, entries: [
       { id: free, kind: 'free', name: 'Мелодия', hint: '', itemNumber: null, body: 'Свободный текст', viewVersion: 1 },
       { id: item, kind: 'item', name: 'Ключ', hint: 'Под столом', itemNumber: '9' },
       closedSceneEntry
@@ -390,9 +390,52 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.ok(Number.isFinite(Date.parse(await memoryViewedAt(item))));
   });
 
+  await t.test('Завершение памяти, системное сообщение и отметка мастера', async () => {
+    const path = draft + '/completion-message';
+    const read = player + '/completion-message/read';
+    const message = 'Вы вспомнили всё!\nСообщите мастеру.';
+    const run = 1;
+    const card = async (cookie = playerCookie) => (await request(player + '/card', 200, undefined, cookie)).json;
+    const isComplete = async (id: string) => (await request(draft, 200, undefined, masterCookie)).json.people
+      .find((person: { id: string }) => person.id === id).memoryComplete;
+    await request(path, 401, { run, message }, playerCookie);
+    await request(path, 400, { run, message: '  ' }, masterCookie);
+    await request(path, 409, { run: 2, message }, masterCookie);
+    assert.deepEqual((await request(path, 200, { run, message }, masterCookie)).json, { message });
+    assert.equal((await card()).completionNotice, null);
+    assert.equal(await isComplete(person), false);
+    assert.equal(await isComplete(unassigned), false);
+    await request(read, 401, { run });
+    await request(read, 409, { run }, playerCookie);
+    const finalScene = (await card()).entries.find((entry: { name: string }) => entry.name === 'Ясный день');
+    await request(viewPath('scene', finalScene.id), 204, { run, version: finalScene.viewVersion }, playerCookie);
+    assert.deepEqual((await card()).completionNotice, { message, read: false });
+    assert.equal(await isComplete(person), true);
+    assert.equal(await isComplete(secondMember), false);
+    assert.equal((await card(otherCookie)).completionNotice, null);
+    await request(read, 409, { run }, otherCookie);
+    await request(read, 409, { run: 2 }, playerCookie);
+    await Promise.all([request(read, 204, { run }, playerCookie), request(read, 204, { run }, playerCookie)]);
+    assert.deepEqual((await card()).completionNotice, { message, read: true });
+    const editedMessage = 'Память восстановлена.';
+    await request(path, 200, { run, message: editedMessage }, masterCookie);
+    assert.deepEqual((await card()).completionNotice, { message: editedMessage, read: true });
+    await request(closeScene, 200, { run, version: 4 }, masterCookie);
+    assert.equal((await card()).completionNotice, null);
+    assert.equal(await isComplete(person), false);
+    await request(openScene, 200, { run, version: 5 }, masterCookie);
+    assert.equal((await card()).completionNotice, null);
+    await request(viewPath('scene', scene), 204, { run, version: 6 }, playerCookie);
+    assert.deepEqual((await card()).completionNotice, { message: editedMessage, read: true });
+    assert.equal(await isComplete(person), true);
+  });
+
   await t.test('Изображения, музыка и сброс репетиции', async () => {
     const { json } = await request(draft + '/reset', 200, { run: 1 }, masterCookie);
     const reset = (await request(draft, 200, undefined, masterCookie)).json;
+    assert.equal(reset.completionMessage, 'Память восстановлена.');
+    assert.ok(reset.people.every((person: { memoryComplete: boolean }) => !person.memoryComplete));
+    assert.ok((await connection`select completion_message_read from character`).every(row => !row.completion_message_read));
     assert.ok(reset.members.every((member: { quality: string }) => member.quality === ''));
     assert.deepEqual(reset.people.find((character: { id: string }) => character.id === person).qualities, firstQualities);
     await request(draft + '/scenes/' + scene + '/participants/' + person + '/quality', 409,
