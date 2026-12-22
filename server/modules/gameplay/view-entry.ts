@@ -5,14 +5,16 @@ import { ApiError } from '@server/shared/http';
 import { requireRun } from '@server/shared/http/party-run';
 import { playerCharacterQuery } from '@server/modules/auth';
 import { lockParty, missing } from '@server/modules/party-preparation';
+import { lockPlayerOpening, recordPlayerOpening } from './player-opening';
 
 export function viewEntry(partyId: string, token: string, id: string,
-  kind: 'free' | 'item' | 'music' | 'scene', run: number, version: number) {
+  kind: 'free' | 'item' | 'music' | 'scene' | 'confirmation', run: number, version: number) {
   return db.transaction(async tx => {
     await lockParty(tx, partyId, 'share');
     const [person] = await playerCharacterQuery(tx, token, partyId);
     if (!person) throw new ApiError(401, 'Войдите в партию.');
     requireRun(person.run, run);
+    const lastOpened = await lockPlayerOpening(tx, person.id);
     const access = await memoryAccess(tx, person);
 
     if (kind === 'scene') {
@@ -28,11 +30,18 @@ export function viewEntry(partyId: string, token: string, id: string,
     }
 
     const scope = and(eq(memories.id, id), eq(memories.characterId, person.id), eq(memories.kind, kind));
-    const [memory] = await tx.select({ available: access.memoryAvailable, version: memories.version }).from(memories).where(scope);
+    const [memory] = await tx.select({ available: access.memoryAvailable, version: memories.version,
+      viewedAt: memories.viewedAt }).from(memories).where(scope);
     if (!memory) missing();
     if (!memory.available || memory.version !== version) {
       throw new ApiError(409, 'Воспоминание изменилось или закрыто.');
     }
-    await tx.update(memories).set({ viewedAt: sql`coalesce(${memories.viewedAt}, clock_timestamp())` }).where(scope);
+    const firstBaseView = access.baseId === id && !memory.viewedAt;
+    const [viewed] = await tx.update(memories).set({ viewedAt: sql`coalesce(${memories.viewedAt}, clock_timestamp())`,
+      ...(firstBaseView && { playerOpenedAt: sql`coalesce(${memories.playerOpenedAt}, clock_timestamp())` }) }).where(scope)
+      .returning({ viewedAt: memories.viewedAt });
+    if (firstBaseView && !lastOpened) {
+      await recordPlayerOpening(tx, person.id, viewed.viewedAt!);
+    }
   });
 }

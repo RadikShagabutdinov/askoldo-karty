@@ -1,2 +1,2 @@
-export { CompletionMessageEditor } from './ui/completion-message-editor';
+export { GameMessagesEditor } from './ui/game-messages-editor';
 export { CompletionNotice } from './ui/completion-notice';

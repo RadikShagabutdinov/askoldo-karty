@@ -1,0 +1,1 @@
+ALTER TABLE "party" ADD COLUMN "opening_wait_message" text DEFAULT 'Кажется, твоя память ещё не работает так быстро. Сейчас ты не можешь вспомнить этот момент. Попробуй чуть позже.' NOT NULL;

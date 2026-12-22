@@ -2,19 +2,23 @@ import { useState, type FormEvent } from 'react';
 import { masterPartyApi, masterRequest } from '@/entities/game';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, Area, Button, Message } from '@/shared/ui';
 
-export function CompletionMessageEditor({ run, message, close, refresh, restoreFocus }: {
-  run: number; message: string; close: () => void; refresh: () => Promise<void>; restoreFocus: () => void;
+export function GameMessagesEditor({ run, openingWaitMessage, completionMessage, close, refresh, restoreFocus }: {
+  run: number; openingWaitMessage: string; completionMessage: string; close: () => void; refresh: () => Promise<void>; restoreFocus: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = String(new FormData(event.currentTarget).get('message') ?? '').trim();
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
     setBusy(true);
     setError('');
     try {
-      await masterRequest(masterPartyApi + '/completion-message', { run, message: text });
+      await masterRequest(masterPartyApi + '/messages', {
+        run, openingWaitMessage: String(data.get('openingWaitMessage') ?? '').trim(),
+        completionMessage: String(data.get('completionMessage') ?? '').trim()
+      });
       await refresh();
       close();
     } catch (reason) {
@@ -29,10 +33,11 @@ export function CompletionMessageEditor({ run, message, close, refresh, restoreF
       event.preventDefault();
       restoreFocus();
     }} onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}>
-      <AlertDialogTitle>Сообщение при восстановлении памяти</AlertDialogTitle>
-      <AlertDialogDescription className="completion-notice-copy">Игрок увидит этот текст, когда откроет все свои воспоминания и события.</AlertDialogDescription>
+      <AlertDialogTitle>Игровые сообщения</AlertDialogTitle>
+      <AlertDialogDescription className="completion-notice-copy">Настройте сообщения, которые увидят игроки во время партии.</AlertDialogDescription>
       <form className="completion-message-form" onSubmit={submit}>
-        <Area label="Текст сообщения" name="message" required maxLength={4000} rows={5} defaultValue={message} readOnly={busy} />
+        <Area label="Сообщение при попытке вспомнить слишком рано" name="openingWaitMessage" required maxLength={4000} rows={4} defaultValue={openingWaitMessage} readOnly={busy} />
+        <Area label="Сообщение при полном восстановлении памяти" name="completionMessage" required maxLength={4000} rows={4} defaultValue={completionMessage} readOnly={busy} />
         {error && <Message>{error}</Message>}
         <div className="confirmation-actions">
           <AlertDialogCancel className="game-button" variant="secondary" disabled={busy}>Отмена</AlertDialogCancel>

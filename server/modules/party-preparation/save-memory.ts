@@ -5,12 +5,13 @@ import { invalid } from '@server/shared/http';
 import { belongsToCharacter, conflict, partyMediaWrite, missing } from './party-records';
 
 type MemoryUpdate = {
-  id: string; version: number; run: number; kind: 'free' | 'item' | 'music'; name: string; hint: string; body: string;
+  id: string; version: number; run: number; kind: 'free' | 'item' | 'music' | 'confirmation'; name: string; hint: string; body: string;
+  confirmationPrompt: string | undefined;
   traitSlot: number | null; trackUrl: string | null; image?: File; audio?: File; removeImage: boolean;
   itemNumber: string | null; pin: string;
 };
 
-export async function saveMemory(partyId: string, characterId: string, { id, version, run, pin, image, audio, removeImage, ...values }: MemoryUpdate) {
+export async function saveMemory(partyId: string, characterId: string, { id, version, run, pin, image, audio, removeImage, confirmationPrompt, ...values }: MemoryUpdate) {
   const { kind } = values;
   const hash = kind === 'item' && pin ? await hashCode(pin) : null;
   await partyMediaWrite(partyId, run, async (tx, files) => {
@@ -20,6 +21,7 @@ export async function saveMemory(partyId: string, characterId: string, { id, ver
     const sameEntry = and(eq(memories.id, id), eq(memories.characterId, characterId), eq(memories.version, version));
     const [previous] = version ? await tx.select().from(memories).where(sameEntry) : [];
     if (version && !previous) conflict();
+    const prompt = confirmationPrompt ?? (previous?.kind === 'music' ? previous.confirmationPrompt : 'Ты услышал свою песню?');
     const media = {
       imageFile: await files.replace(previous?.imageFile ?? null, image, 'image', removeImage),
       audioFile: await files.replace(previous?.audioFile ?? null, audio, 'audio', kind !== 'music')
@@ -27,14 +29,14 @@ export async function saveMemory(partyId: string, characterId: string, { id, ver
     if (kind === 'music' && !values.trackUrl && !media.audioFile) invalid('Добавьте ссылку на песню или аудиофайл.');
     if (version === 0) {
       if (kind === 'item' && !hash) invalid('Введите PIN с наклейки.');
-      const saved = await tx.insert(memories).values({ id, characterId, ...values, ...media, pinHash: hash })
+      const saved = await tx.insert(memories).values({ id, characterId, ...values, ...media, confirmationPrompt: prompt, pinHash: hash })
         .onConflictDoNothing({ target: memories.id }).returning({ id: memories.id });
       if (!saved.length) conflict();
     } else {
       if (kind === 'item' && previous.kind !== 'item' && !hash) invalid('Введите PIN с наклейки.');
       const changedKind = kind !== previous.kind;
-      const saved = await tx.update(memories).set({ ...values, ...media, version: version + 1,
-        ...(changedKind && { openedAt: null, viewedAt: null }),
+      const saved = await tx.update(memories).set({ ...values, ...media, confirmationPrompt: prompt, version: version + 1,
+        ...(changedKind && { openedAt: null, playerOpenedAt: null, viewedAt: null }),
         ...((changedKind || hash) && { pinAttempts: 0, pinWindowStart: null }),
         pinHash: kind === 'item' && !hash ? undefined : hash }).where(sameEntry).returning({ id: memories.id });
       if (!saved.length) conflict();

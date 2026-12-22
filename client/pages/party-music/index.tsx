@@ -35,7 +35,7 @@ export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Pr
         <div className="music-actions">
           <ActionLink href={'#' + base + '/music/' + person.id + '/' + slot}>
             {song ? 'Изменить' : 'Добавить песню'}</ActionLink>
-          {draft.startedAt && song && (song.openedAt ? <small role="status">{song.available ? 'Воспоминание открыто' : 'Открыто · доступ игроку через 10 минут после старта'}</small> :
+          {draft.startedAt && song && (song.openedAt ? <small role="status">{song.available ? 'Воспоминание открыто' : 'Разрешено · игрок ещё не открыл'}</small> :
             <OpenMemory key={song.id} run={draft.run} id={song.id} version={song.version} refresh={refresh} />)}
         </div>
       </ListItem>)}</div>

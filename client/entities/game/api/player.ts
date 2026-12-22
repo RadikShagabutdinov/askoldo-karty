@@ -1,10 +1,11 @@
 import { requestHttp } from '@/shared/api';
 import type { Card } from '@/entities/game/model/party';
-import type { PlayerEntry } from '@/entities/game/model/memory';
+import { requiresConfirmation, type PlayerEntry } from '@/entities/game/model/memory';
 
 export const playerApi = '/api/player';
 
 export class PlayerConnectionError extends Error {}
+export class PlayerMemoryWaitError extends Error {}
 
 async function playerRequest<T>(path: string, body?: Record<string, unknown>): Promise<T> {
   let response: Response;
@@ -19,6 +20,7 @@ async function playerRequest<T>(path: string, body?: Record<string, unknown>): P
   if (response.status >= 500 || !data) {
     throw new PlayerConnectionError(data?.error ?? 'Не удалось получить ответ сервера.');
   }
+  if (response.status === 409 && data.code === 'memory_wait') throw new PlayerMemoryWaitError(data.error);
   if (!response.ok) throw new Error(data.error ?? 'Не удалось получить ответ сервера.');
   return data;
 }
@@ -41,6 +43,12 @@ export function logoutPlayer() {
 
 export function openItem(entryId: string, run: number, pin: FormDataEntryValue | null) {
   return playerRequest<void>(playerApi + '/memories/' + entryId + '/open', { pin, run });
+}
+
+export function openEntry(kind: Exclude<PlayerEntry['kind'], 'item'>, entryId: string, run: number, version: number) {
+  return playerRequest<void>(playerApi + '/entries/' + kind + '/' + entryId + '/open', {
+    run, version, ...(requiresConfirmation(kind) && { confirmed: true })
+  });
 }
 
 export function viewEntry(kind: PlayerEntry['kind'], entryId: string, run: number, version: number) {

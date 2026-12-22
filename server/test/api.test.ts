@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { checkMediaContract } from './media-contract';
 import { startTestDatabase } from './database';
+
+const defaultWaitMessage = 'Кажется, твоя память ещё не работает так быстро. Сейчас ты не можешь вспомнить этот момент. Попробуй чуть позже.';
+const customWaitMessage = 'Память ещё пробуждается.\nПопробуй чуть позже.';
 
 test('Действующий HTTP-контракт', { timeout: 60_000 }, async t => {
   const stopDatabase = startTestDatabase();
@@ -15,7 +21,100 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   const { db, connection } = await import('@server/shared/db');
   closeConnection = () => connection.end({ timeout: 5 });
   const { createApp } = await import('@server/app');
-  await migrate(db, { migrationsFolder: './drizzle' });
+  async function migrateThrough(lastIndex: number) {
+    const previousMigrations = mkdtempSync(join(tmpdir(), 'askoldo-migrations-'));
+    try {
+      const journal = JSON.parse(readFileSync('./drizzle/meta/_journal.json', 'utf8'));
+      journal.entries = journal.entries.filter((entry: { idx: number }) => entry.idx <= lastIndex);
+      mkdirSync(join(previousMigrations, 'meta'));
+      writeFileSync(join(previousMigrations, 'meta', '_journal.json'), JSON.stringify(journal));
+      for (const entry of journal.entries) {
+        copyFileSync('./drizzle/' + entry.tag + '.sql', join(previousMigrations, entry.tag + '.sql'));
+      }
+      await migrate(db, { migrationsFolder: previousMigrations });
+    } finally {
+      rmSync(previousMigrations, { recursive: true, force: true });
+    }
+  }
+
+  await t.test('Миграция сохраняет открытые и просмотренные записи текущей партии', async () => {
+    await migrateThrough(10);
+    const [existing] = await connection<{ id: string; completion_message: string }[]>`select id, completion_message from party`;
+    const restoredPerson = randomUUID();
+    const untouchedPerson = randomUUID();
+    const stage57Person = randomUUID();
+    const readFree = randomUUID(), unreadFree = randomUUID(), openedItem = randomUUID();
+    const readMusic = randomUUID(), allowedMusic = randomUUID(), readScene = randomUUID();
+    const grantedSong = randomUUID(), confirmation = randomUUID();
+    const dates = [1, 2, 3, 4, 5].map(minute => new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString());
+    await connection`update party set started_at = ${dates[0]} where id = ${existing.id}`;
+    await connection`insert into character (id, party_id, number) values
+      (${restoredPerson}, ${existing.id}, '91'), (${untouchedPerson}, ${existing.id}, '92')`;
+    await connection`insert into memory (id, character_id, kind, name, hint, body, viewed_at) values
+      (${readFree}, ${restoredPerson}, 'free', 'Прочитанное', '', 'Текст', ${dates[0]}),
+      (${unreadFree}, ${restoredPerson}, 'free', 'Непрочитанное', '', 'Текст', null)`;
+    await connection`insert into memory (id, character_id, kind, name, hint, body, item_number, pin_hash, opened_at)
+      values (${openedItem}, ${restoredPerson}, 'item', 'Предмет', '', '', '1', 'old-hash', ${dates[1]})`;
+    await connection`insert into memory (id, character_id, kind, name, hint, body, trait_slot, opened_at, viewed_at) values
+      (${readMusic}, ${restoredPerson}, 'music', 'Песня 1', '', 'Текст', 1, ${dates[1]}, ${dates[2]}),
+      (${allowedMusic}, ${restoredPerson}, 'music', 'Песня 2', '', 'Текст', 2, ${dates[4]}, null)`;
+    await connection`insert into scene (id, party_id, name, position, opened_at)
+      values (${readScene}, ${existing.id}, 'Сцена', 1, ${dates[2]})`;
+    await connection`insert into scene_member (party_id, scene_id, character_id, hint, body, viewed_at) values
+      (${existing.id}, ${readScene}, ${restoredPerson}, '', 'Фрагмент', ${dates[3]}),
+      (${existing.id}, ${readScene}, ${untouchedPerson}, '', 'Фрагмент', null)`;
+    try {
+      await migrateThrough(11);
+      await connection`insert into character (id, party_id, number, last_memory_opened_at)
+        values (${stage57Person}, ${existing.id}, '93', ${dates[4]})`;
+      await connection`insert into memory (id, character_id, kind, name, hint, body, trait_slot, opened_at, player_opened_at)
+        values (${grantedSong}, ${stage57Person}, 'music', 'Открытая песня', '', 'Текст', 1, ${dates[3]}, ${dates[4]})`;
+      await connection`insert into memory (id, character_id, kind, name, hint, body, confirmation_prompt)
+        values (${confirmation}, ${stage57Person}, 'confirmation', 'Событие', '', 'Текст', 'Ты заметил событие?')`;
+      const before = await connection`select id, opened_at, player_opened_at, viewed_at, confirmation_prompt from memory order by id`;
+      assert.ok(before.filter(row => row.id !== confirmation).every(row => row.confirmation_prompt === ''));
+      const pendingGrant = before.find(row => row.id === allowedMusic)!;
+      assert.equal(pendingGrant.player_opened_at, null);
+      assert.ok(pendingGrant.opened_at !== null);
+      const previousCharacterState = await connection`select id, last_memory_opened_at from character order by id`;
+      await migrateThrough(12);
+      const migratedSongs = await connection`select id, confirmation_prompt from memory order by id`;
+      const existingCompletion = 'Прежнее настраиваемое сообщение о завершении.';
+      await connection`update party set completion_message = ${existingCompletion} where id = ${existing.id}`;
+      await migrate(db, { migrationsFolder: './drizzle' });
+      assert.deepEqual(await connection`select id, confirmation_prompt from memory order by id`, migratedSongs);
+      const [messages] = await connection`select completion_message, opening_wait_message from party where id = ${existing.id}`;
+      assert.deepEqual(messages, { completion_message: existingCompletion, opening_wait_message: defaultWaitMessage });
+      const after = await connection`select id, opened_at, player_opened_at, viewed_at, confirmation_prompt from memory order by id`;
+      assert.deepEqual(Array.from(after), before.map(row => ({ ...row,
+        confirmation_prompt: [readMusic, allowedMusic, grantedSong].includes(row.id) ? 'Ты услышал свою песню?' : row.confirmation_prompt
+      })));
+      assert.deepEqual(await connection`select id, last_memory_opened_at from character order by id`, previousCharacterState);
+      const grants = await connection<{ id: string; player_opened_at: string | null }[]>`select id, player_opened_at from memory`;
+      const asIso = (value: string | null | undefined) => value ? new Date(value).toISOString() : null;
+      const opened = (id: string) => asIso(grants.find(row => row.id === id)?.player_opened_at);
+      assert.equal(opened(readFree), dates[0]);
+      assert.equal(opened(unreadFree), null);
+      assert.equal(opened(openedItem), dates[1]);
+      assert.equal(opened(readMusic), dates[2]);
+      assert.equal(opened(allowedMusic), null);
+      assert.equal(opened(grantedSong), dates[4]);
+      const [musicPermission] = await connection<{ opened_at: string }[]>`select opened_at from memory where id = ${allowedMusic}`;
+      assert.equal(asIso(musicPermission.opened_at), dates[4]);
+      const members = await connection<{ character_id: string; opened_at: string | null }[]>`select character_id, opened_at from scene_member`;
+      assert.equal(asIso(members.find(row => row.character_id === restoredPerson)?.opened_at), dates[3]);
+      assert.equal(members.find(row => row.character_id === untouchedPerson)?.opened_at, null);
+      const people = await connection<{ id: string; last_memory_opened_at: string | null }[]>`select id, last_memory_opened_at from character`;
+      assert.equal(asIso(people.find(row => row.id === restoredPerson)?.last_memory_opened_at), dates[3]);
+      assert.equal(people.find(row => row.id === untouchedPerson)?.last_memory_opened_at, null);
+    } finally {
+      await connection`delete from scene_member where scene_id = ${readScene}`;
+      await connection`delete from scene where id = ${readScene}`;
+      await connection`delete from memory where character_id in (${restoredPerson}, ${stage57Person})`;
+      await connection`delete from character where id in (${restoredPerson}, ${untouchedPerson}, ${stage57Person})`;
+      await connection`update party set started_at = null, completion_message = ${existing.completion_message} where id = ${existing.id}`;
+    }
+  });
   const app = createApp();
 
   const cabinet = '/api/admin/cabinet';
@@ -38,6 +137,10 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   const secondQualities = [baseQuality('Внимательность', 1), baseQuality('Смелость', 2)];
   const player = '/api/player';
   const open = player + '/memories/' + item + '/open';
+  const openEntryPath = (kind: string, id: string) => player + '/entries/' + kind + '/' + id + '/open';
+  const finishInterval = (characterId: string) => connection`update character set last_memory_opened_at = clock_timestamp() - interval '5 minutes' where id = ${characterId}`;
+  const openEntry = (kind: string, id: string, version: number, cookie = playerCookie) =>
+    request(openEntryPath(kind, id), 204, { run: 1, version }, cookie);
   const viewPath = (kind: string, id: string) => player + '/entries/' + kind + '/' + id + '/view';
   const sceneOpenPath = (sceneId: string) => draft + '/scenes/' + sceneId + '/open';
   const openScene = sceneOpenPath(scene);
@@ -202,6 +305,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     for (const [cookie, baseId] of [[playerCookie, free], [otherCookie, secondFree]]) {
       const { json: card } = await request(player + '/card', 200, undefined, cookie);
       assert.equal(card.status, 'intro');
+      assert.equal(card.openingWaitMessage, defaultWaitMessage);
       assert.deepEqual(card.entries.filter((entry: { body?: string }) => entry.body !== undefined)
         .map((entry: { id: string }) => entry.id), [baseId]);
     }
@@ -211,10 +315,43 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await request(cabinet, 401, undefined, playerCookie);
     await request(draft, 401, undefined, playerCookie);
     await request(draft + '/start', 401, { run: 1 }, playerCookie);
-    await request(open, 409, { run: 1, pin }, playerCookie);
+    assert.deepEqual((await request(open, 409, { run: 1, pin }, playerCookie)).json,
+      { error: defaultWaitMessage, code: 'memory_wait' });
     await request(viewPath('item', item), 409, { run: 1, version: 1 }, playerCookie);
     for (let index = 0; index < 4; index++) await request(player + '/login', 401, { ...credentials, code: '9999' });
     assert.equal((await request(player + '/login', 429, credentials)).response.headers.get('Retry-After'), '60');
+  });
+
+  await t.test('Системные сообщения ожидания и завершения памяти', async () => {
+    const path = draft + '/messages';
+    const state = async () => (await request(draft, 200, undefined, masterCookie)).json;
+    const before = await state();
+    const completionMessage = 'Память полностью восстановлена.';
+    const messages = { openingWaitMessage: customWaitMessage, completionMessage };
+    const values = { run: 1, ...messages };
+    assert.equal(before.openingWaitMessage, defaultWaitMessage);
+    await request(path, 401, values);
+    await request(path, 401, values, playerCookie);
+    await request(path, 409, { ...values, run: 2 }, masterCookie);
+    for (const field of ['openingWaitMessage', 'completionMessage'] as const) {
+      for (const invalid of ['', '   ', null, 123, undefined, 'x'.repeat(4001)]) {
+        await request(path, 400, { ...values, [field]: invalid }, masterCookie);
+      }
+    }
+    assert.equal((await state()).openingWaitMessage, before.openingWaitMessage);
+    assert.equal((await state()).completionMessage, before.completionMessage);
+    const saved = await request(path, 200, { run: 1, openingWaitMessage: '  ' + customWaitMessage + ' ',
+      completionMessage: '  ' + completionMessage + '\n' }, masterCookie);
+    assert.deepEqual(saved.json, messages);
+    assert.equal((await state()).openingWaitMessage, customWaitMessage);
+    assert.equal((await state()).completionMessage, completionMessage);
+    for (const cookie of [playerCookie, otherCookie]) {
+      assert.equal((await request(player + '/card', 200, undefined, cookie)).json.openingWaitMessage, customWaitMessage);
+    }
+    assert.deepEqual((await request(open, 409, { run: 1, pin }, playerCookie)).json,
+      { error: customWaitMessage, code: 'memory_wait' });
+    assert.deepEqual((await request(openEntryPath('free', secondLater), 409, { run: 1, version: 1 }, otherCookie)).json,
+      { error: customWaitMessage, code: 'memory_wait' });
   });
 
   await t.test('Конкурентный старт, закрытые тексты и правка по версии', async () => {
@@ -223,6 +360,16 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual(starts[1].json, starts[0].json);
     assert.deepEqual(starts[2].json, starts[0].json);
     assert.deepEqual((await request(draft + '/start', 200, { run: 1 }, masterCookie)).json, starts[0].json);
+    const messagesPath = draft + '/messages';
+    const currentMessages = (await request(draft, 200, undefined, masterCookie)).json;
+    const updatedWaitMessage = 'Ещё рано вспоминать этот момент.';
+    const editMessages = { run: 1, openingWaitMessage: updatedWaitMessage, completionMessage: currentMessages.completionMessage };
+    await request(messagesPath, 200, editMessages, masterCookie);
+    assert.equal((await request(player + '/card', 200, undefined, playerCookie)).json.openingWaitMessage, updatedWaitMessage);
+    assert.deepEqual((await request(open, 409, { run: 1, pin }, playerCookie)).json,
+      { error: updatedWaitMessage, code: 'memory_wait' });
+    assert.notEqual((await request(open, 409, { run: 2, pin }, playerCookie)).json.code, 'memory_wait');
+    await request(messagesPath, 200, { ...editMessages, openingWaitMessage: customWaitMessage }, masterCookie);
     await request(draft + '/characters', 409, { id: person, run: 1, version: 1, number: '7', trait1: '', trait2: '', code: '' }, masterCookie);
     const entry = draft + '/characters/' + person + '/entries/memory/' + item;
     const edit = { run: 1, version: 1, hint: 'Под столом', body: 'Новый личный текст' };
@@ -235,7 +382,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
       .map((entry: { id: string }) => entry.id), [free]);
     assert.equal(intro.entries.find((entry: { id: string }) => entry.id === item).hint, '');
     assert.equal((await request(player + '/card', 200, undefined, otherCookie)).json.status, 'intro');
-    await request(open, 409, { run: 1, pin }, playerCookie);
+    assert.deepEqual((await request(open, 409, { run: 1, pin }, playerCookie)).json,
+      { error: customWaitMessage, code: 'memory_wait' });
     await request(viewPath('free', secondLater), 409, { run: 1, version: 1 }, otherCookie);
     // Move the disposable database clock reference across the real ten-minute threshold.
     await connection`update party set started_at = clock_timestamp() - interval '9 minutes 50 seconds'`;
@@ -243,9 +391,26 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await connection`update party set started_at = clock_timestamp() - interval '10 minutes'`;
     const later = (await request(player + '/card', 200, undefined, otherCookie)).json;
     assert.equal(later.status, 'started');
-    assert.equal(later.entries.find((entry: { id: string }) => entry.id === secondLater).body, 'Второй текст');
+    const laterMemory = later.entries.find((entry: { id: string }) => entry.id === secondLater);
+    assert.equal(laterMemory.body, undefined);
+    assert.equal(laterMemory.openable, true);
+    assert.equal(laterMemory.openVersion, 1);
+    assert.ok(Date.parse(later.nextOpenAt) > Date.parse(later.serverNow));
+    const cooldown = await request(openEntryPath('free', secondLater), 409, { run: 1, version: 1 }, otherCookie);
+    assert.deepEqual(cooldown.json, { error: customWaitMessage, code: 'memory_wait' });
+    assert.ok(Number(cooldown.response.headers.get('Retry-After')) > 0);
+    assert.ok(Number(cooldown.response.headers.get('Retry-After')) <= 300);
+    assert.equal((await request(player + '/card', 200, undefined, playerCookie)).json.nextOpenAt, null);
+    await finishInterval(secondMember);
+    await openEntry('free', secondLater, 1, otherCookie);
+    assert.equal((await request(player + '/card', 200, undefined, otherCookie)).json.entries
+      .find((entry: { id: string }) => entry.id === secondLater).body, 'Второй текст');
     const { json } = await request(player + '/card', 200, undefined, playerCookie);
-    assert.deepEqual(json, { status: 'started', run: 1, number: '7', qualities: firstQualities, completionNotice: null, entries: [
+    const { serverNow, nextOpenAt, ...rest } = json;
+    assert.ok(Number.isFinite(Date.parse(serverNow)));
+    assert.equal(nextOpenAt, null);
+    const entries = rest.entries.map(({ openable, openVersion, confirmationPrompt, ...entry }: Record<string, unknown>) => entry);
+    assert.deepEqual({ ...rest, entries }, { status: 'started', run: 1, number: '7', qualities: firstQualities, completionNotice: null, openingWaitMessage: customWaitMessage, entries: [
       { id: free, kind: 'free', name: 'Мелодия', hint: '', itemNumber: null, body: 'Свободный текст', viewVersion: 1, viewedAt: null },
       { id: item, kind: 'item', name: 'Ключ', hint: 'Под столом', itemNumber: '9', viewedAt: null },
       closedSceneEntry
@@ -286,7 +451,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     }
     async function scenesOnCard(cookie: string) {
       const { json } = await request(player + '/card', 200, undefined, cookie);
-      return json.entries.filter((entry: { kind: string }) => entry.kind === 'scene');
+      return json.entries.filter((entry: { kind: string }) => entry.kind === 'scene')
+        .map(({ openable, openVersion, confirmationPrompt, ...entry }: Record<string, unknown>) => entry);
     }
     const secondCookie = await playerSession('8');
     const unassignedCookie = await playerSession('18');
@@ -322,6 +488,15 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual(concurrent.json, first.json);
     assert.deepEqual((await request(openScene, 200, opening, masterCookie)).json, first.json);
     assert.equal((await request(draft, 200, undefined, masterCookie)).json.scenes[0].openedAt, openedAt);
+    assert.deepEqual(await scenesOnCard(playerCookie), [closedSceneEntry]);
+    assert.deepEqual(await scenesOnCard(secondCookie), [secondSceneEntry]);
+    await request(openEntryPath('scene', scene), 409, closing, playerCookie);
+    await request(openEntryPath('scene', scene), 409, closing, secondCookie);
+    await finishInterval(person);
+    await openEntry('scene', scene, 2);
+    assert.deepEqual(await scenesOnCard(secondCookie), [secondSceneEntry]);
+    await finishInterval(secondMember);
+    await openEntry('scene', scene, 2, secondCookie);
     assert.deepEqual(await scenesOnCard(playerCookie), [{ ...closedSceneEntry, body: 'Личный фрагмент', viewVersion: 2 }]);
     assert.deepEqual(await scenesOnCard(secondCookie), [{ ...secondSceneEntry, body: 'Второй личный фрагмент', viewVersion: 2 }]);
     assert.deepEqual(await scenesOnCard(unassignedCookie), []);
@@ -369,6 +544,11 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     const current = (await request(draft, 200, undefined, masterCookie)).json.scenes[0];
     assert.equal(current.version, 4);
     assert.equal(current.openedAt, reopened.openedAt);
+    assert.deepEqual(await scenesOnCard(playerCookie), [closedSceneEntry]);
+    await finishInterval(person);
+    await openEntry('scene', scene, 4);
+    await finishInterval(secondMember);
+    await openEntry('scene', scene, 4, secondCookie);
     assert.deepEqual(await scenesOnCard(playerCookie), [{ ...closedSceneEntry, body: 'Личный фрагмент', viewVersion: 4 }]);
     assert.deepEqual(await qualities(playerCookie, person), [...firstQualities, sceneQuality('Доверие')]);
     assert.deepEqual(await qualities(secondCookie, secondMember), [...secondQualities, sceneQuality('Решительность')]);
@@ -401,6 +581,10 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal(restored.quality, '');
     const qualities = [...firstQualities, sceneQuality('Терпеливость'), sceneQuality('Храбрость', id)];
     assert.deepEqual(json.people.find((character: { id: string }) => character.id === person).qualities, qualities);
+    assert.deepEqual((await request(player + '/card', 200, undefined, playerCookie)).json.qualities,
+      [...firstQualities, sceneQuality('Терпеливость')]);
+    await finishInterval(person);
+    await openEntry('scene', id, 4);
     assert.deepEqual((await request(player + '/card', 200, undefined, playerCookie)).json.qualities, qualities);
   });
 
@@ -410,6 +594,10 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await request(viewItem, 409, receipt, playerCookie);
     await request(open, 404, { run: 1, pin }, otherCookie);
     await request(open, 400, { run: 1, pin: 42 }, playerCookie);
+    const cooldown = await request(open, 409, { run: 1, pin }, playerCookie);
+    assert.deepEqual(cooldown.json, { error: customWaitMessage, code: 'memory_wait' });
+    assert.ok(Number(cooldown.response.headers.get('Retry-After')) > 0);
+    await finishInterval(person);
     const attempts = await Promise.all(Array.from({ length: 5 }, () => request(open, 422, { run: 1, pin: '1234' }, playerCookie)));
     assert.deepEqual(attempts[0].json, { error: 'Неверный PIN. Проверьте цифры на наклейке.' });
     const limited = await request(open, 429, { run: 1, pin }, playerCookie);
@@ -465,9 +653,64 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal(await isComplete(person), false);
     await request(openScene, 200, { run, version: 5 }, masterCookie);
     assert.equal((await card()).completionNotice, null);
+    await finishInterval(person);
+    await openEntry('scene', scene, 6);
     await request(viewPath('scene', scene), 204, { run, version: 6 }, playerCookie);
     assert.deepEqual((await card()).completionNotice, { message: editedMessage, read: true });
     assert.equal(await isComplete(person), true);
+  });
+
+  await t.test('Подтверждение событий и общий пятиминутный интервал', async () => {
+    const id = randomUUID();
+    const second = randomUUID();
+    const memoryPath = draft + '/characters/' + unassigned + '/memories';
+    const prompt = 'Вы почувствовали запах кофе?';
+    const editedPrompt = 'Вы нашли и понюхали кофе?';
+    const memory = { id, run: 1, version: 0, kind: 'confirmation', name: 'Запах кофе',
+      hint: 'Найдите кофе', body: 'Личный текст события', pin: '', confirmationPrompt: prompt };
+    await request(memoryPath, 400, { ...memory, confirmationPrompt: '' }, masterCookie);
+    await request(memoryPath, 200, memory, masterCookie);
+    await request(memoryPath, 200, { ...memory, version: 1, confirmationPrompt: editedPrompt }, masterCookie);
+    await request(memoryPath, 200, { ...memory, id: second, name: 'Звонок', confirmationPrompt: 'Вы услышали звонок?' }, masterCookie);
+    const cookie = session((await request(player + '/login', 204, { number: '18', code: playerCode })).response, '__Host-askoldo_player');
+    const card = async (currentCookie = cookie) => (await request(player + '/card', 200, undefined, currentCookie)).json;
+    const entry = (data: { entries: { id: string; confirmationPrompt?: string; openable: boolean; body?: string }[] }, entryId: string) => data.entries.find(row => row.id === entryId)!;
+    const prepared = await card();
+    assert.equal(prepared.nextOpenAt, null);
+    assert.equal(entry(prepared, id).confirmationPrompt, editedPrompt);
+    assert.equal(entry(prepared, id).openable, true);
+    assert.equal(entry(prepared, id).body, undefined);
+    const versionFor = (entryId: string) => entryId === id ? 2 : 1;
+    const grant = (entryId: string) => ({ run: 1, version: versionFor(entryId), confirmed: true });
+    const path = openEntryPath('confirmation', id);
+    await request(path, 401, grant(id));
+    await request(path, 404, grant(id), playerCookie);
+    await request(path, 409, { ...grant(id), version: 1 }, cookie);
+    await request(path, 400, { run: 1, version: 2 }, cookie);
+    await request(path, 400, { ...grant(id), confirmed: false }, cookie);
+    await request(viewPath('confirmation', id), 409, { run: 1, version: 2 }, cookie);
+    assert.equal(entry(await card(), id).body, undefined);
+    const attempt = (entryId: string) => app.request(openEntryPath('confirmation', entryId), {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(grant(entryId))
+    });
+    const responses = await Promise.all([attempt(id), attempt(second)]);
+    assert.deepEqual(responses.map(response => response.status).sort(), [204, 409]);
+    const winning = responses[0].status === 204 ? id : second;
+    const waiting = winning === id ? second : id;
+    const after = await card();
+    assert.equal(entry(after, winning).body, memory.body);
+    assert.equal(entry(after, waiting).body, undefined);
+    assert.ok(Date.parse(after.nextOpenAt) - Date.parse(after.serverNow) > 295_000);
+    await request(openEntryPath('confirmation', winning), 204, grant(winning), cookie);
+    await request(viewPath('confirmation', winning), 204, { run: 1, version: versionFor(winning) }, cookie);
+    assert.equal((await card()).nextOpenAt, after.nextOpenAt);
+    assert.equal((await card(otherCookie)).entries.find((row: { id: string }) => row.id === winning), undefined);
+    await connection`update character set last_memory_opened_at = clock_timestamp() - interval '4 minutes 50 seconds' where id = ${unassigned}`;
+    await request(openEntryPath('confirmation', waiting), 409, grant(waiting), cookie);
+    await finishInterval(unassigned);
+    await request(openEntryPath('confirmation', waiting), 204, grant(waiting), cookie);
+    assert.equal(entry(await card(), waiting).body, memory.body);
   });
 
   const sceneOrderPath = draft + '/scenes/order';
@@ -533,6 +776,13 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     const { json } = await request(draft + '/reset', 200, { run: 1 }, masterCookie);
     const reset = (await request(draft, 200, undefined, masterCookie)).json;
     assert.equal(reset.completionMessage, 'Память восстановлена.');
+    assert.equal(reset.openingWaitMessage, customWaitMessage);
+    const resetPlayer = (await request(player + '/card', 200, undefined, playerCookie)).json;
+    assert.equal(resetPlayer.openingWaitMessage, customWaitMessage);
+    assert.equal(resetPlayer.nextOpenAt, null);
+    await request(viewPath('free', free), 204, { run: json.run, version: 2 }, playerCookie);
+    const resetWait = await request(open, 409, { run: json.run, pin }, playerCookie);
+    assert.deepEqual(resetWait.json, { error: customWaitMessage, code: 'memory_wait' });
     assert.ok(reset.people.every((person: { memoryComplete: boolean }) => !person.memoryComplete));
     assert.ok((await connection`select completion_message_read from character`).every(row => !row.completion_message_read));
     assert.ok(reset.members.every((member: { quality: string }) => member.quality === ''));
@@ -607,7 +857,10 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await request('/api/login', 401, { code: newCode });
     masterCookie = session((await request('/api/login', 204, { code: recoveredCode })).response, '__Host-askoldo_session');
     assert.deepEqual((await request(draft, 200, undefined, masterCookie)).json, beforeParty);
-    assert.deepEqual((await request(player + '/card', 200, undefined, playerCookie)).json, beforeCard);
+    const { serverNow: beforeNow, ...beforePlayerCard } = beforeCard;
+    const { serverNow: afterNow, ...afterPlayerCard } = (await request(player + '/card', 200, undefined, playerCookie)).json;
+    assert.deepEqual(afterPlayerCard, beforePlayerCard);
+    assert.ok(Date.parse(afterNow) >= Date.parse(beforeNow));
     assert.deepEqual((await request(draft + '/characters/' + person + '/code', 200, undefined, masterCookie)).json,
       { code: playerCode });
   });

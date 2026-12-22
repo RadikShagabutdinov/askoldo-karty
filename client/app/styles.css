@@ -453,6 +453,7 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .memory-tile[data-locked="true"] {
   color: var(--soft);
 }
+.memory-tile[data-ready="true"] { color: var(--window-light); }
 .character-choice {
   width: 100%;
   min-height: 3.5rem;

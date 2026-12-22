@@ -5,14 +5,15 @@ import { memoryComplete } from '@server/shared/db/memory-completion';
 import { missing } from './party-records';
 import { characterQualities } from './character-qualities';
 
-const { codeHash, codeBox, partyId: characterParty, completionMessageRead, ...characterFields } = getTableColumns(characters);
+const { codeHash, codeBox, partyId: characterParty, completionMessageRead, lastMemoryOpenedAt, ...characterFields } = getTableColumns(characters);
 const { pinHash, pinAttempts, pinWindowStart, ...memoryFields } = getTableColumns(memories);
 const { partyId: sceneParty, ...sceneFields } = getTableColumns(scenes);
 const { partyId: memberParty, ...memberFields } = getTableColumns(sceneMembers);
 
 export function readParty(id: string) {
   return db.transaction(async tx => {
-    const [party] = await tx.select({ name: parties.name, startedAt: parties.startedAt, run: parties.run, completionMessage: parties.completionMessage })
+    const [party] = await tx.select({ name: parties.name, startedAt: parties.startedAt, run: parties.run,
+      completionMessage: parties.completionMessage, openingWaitMessage: parties.openingWaitMessage })
       .from(parties).where(eq(parties.id, id));
     if (!party) missing();
     const people = await tx.select({ ...characterFields, memoryComplete, hasCode: sql<boolean>`${codeBox} is not null` })
@@ -30,7 +31,7 @@ export function readParty(id: string) {
     const entriesWithAccess = entries.map(memory => {
       const base = memory.kind === 'free' && !baseOwners.has(memory.characterId);
       if (base) baseOwners.add(memory.characterId);
-      return { ...memory, available: locked ? base : memory.kind === 'free' || Boolean(memory.openedAt) };
+      return { ...memory, available: locked ? base : base || Boolean(memory.playerOpenedAt) };
     });
     const openScenes = new Set(sceneList.filter(scene => scene.openedAt).map(scene => scene.id));
     const assigned = new Map<string, typeof members>();
@@ -42,6 +43,7 @@ export function readParty(id: string) {
     }
     return { ...party, introductionLocked: locked, people: people.map(({ trait1, trait2, ...person }) => ({ ...person, memoryComplete: !locked && person.memoryComplete,
       qualities: characterQualities({ trait1, trait2 }, assigned.get(person.id) ?? [])
-    })), memories: entriesWithAccess, scenes: sceneList, members };
+    })), memories: entriesWithAccess, scenes: sceneList,
+    members: members.map(member => ({ ...member, available: !locked && openScenes.has(member.sceneId) && Boolean(member.openedAt) })) };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

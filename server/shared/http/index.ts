@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
 export class ApiError extends Error {
-  constructor(readonly status: ContentfulStatusCode, message: string, readonly retryAfter?: number) {
+  constructor(readonly status: ContentfulStatusCode, message: string, readonly retryAfter?: number, readonly code?: string) {
     super(message);
   }
 }

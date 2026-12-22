@@ -66,7 +66,7 @@ export function createApp() {
   app.onError((error, c) => {
     if (error instanceof ApiError) {
       if (error.retryAfter !== undefined) c.header('Retry-After', String(error.retryAfter));
-      return c.json({ error: error.message }, error.status);
+      return c.json({ error: error.message, ...(error.code && { code: error.code }) }, error.status);
     }
     if (error instanceof HTTPException) return c.json({ error: error.message }, error.status);
     const cause = error.cause as { code?: string; constraint_name?: string } | undefined;

@@ -7,6 +7,7 @@ export function DraftCharacter({ draft, person }: { draft: Draft; person: Charac
   const base = partyPath;
   const path = base + '/characters/' + person.id;
   const memories = draft.memories.filter(memory => memory.characterId === person.id);
+  const baseMemory = memories.find(memory => memory.kind === 'free');
   const assigned = draft.members.filter(m => m.characterId === person.id);
   return <>
     <Back path={base + '/characters'}>К игрокам</Back>
@@ -16,9 +17,9 @@ export function DraftCharacter({ draft, person }: { draft: Draft; person: Charac
     <PlayerCode key={person.id + '/' + person.version} person={person} />
     <section><div className="section-head"><h2>Воспоминания</h2>
       <ActionLink href={'#' + path + '/memories/new'}>Добавить воспоминание</ActionLink></div>
-      {!memories.some(memory => memory.kind === 'free') && <p>Добавьте свободное воспоминание, чтобы оно было доступно игроку сразу после входа.</p>}
+      {!baseMemory && <p>Добавьте свободное воспоминание, чтобы оно было доступно игроку сразу после входа.</p>}
       <div className="rows">{memories.map(m => <Row key={m.id} path={path + '/memories/' + m.id}
-        title={m.name} detail={m.kind === 'item' ? 'Предмет № ' + m.itemNumber : m.kind === 'music' ? 'Музыкальное' : m.available ? 'Свободное · базовое' : 'Свободное'} />)}
+        title={m.name} detail={m.kind === 'item' ? 'Предмет № ' + m.itemNumber : m.kind === 'music' ? 'Музыкальное' : m.kind === 'confirmation' ? 'По подтверждению игрока' : m.id === baseMemory?.id ? 'Свободное · базовое' : 'Свободное'} />)}
         {assigned.map(m => <Row key={m.sceneId} path={base + '/scenes/' + m.sceneId}
           title={draft.scenes.find(s => s.id === m.sceneId)!.name} detail="Сценическое" />)}
       </div>

@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Button, Message } from '@/shared/ui';
-import { openItem, PinField, PlayerConnectionError } from '@/entities/game';
+import { openItem, PinField, PlayerConnectionError, PlayerMemoryWaitError } from '@/entities/game';
 
-export function PinForm({ run, entryId, refresh }: { run: number; entryId: string; refresh: () => Promise<void> }) {
+export function PinForm({ run, entryId, refresh, onWait }: {
+  run: number; entryId: string; refresh: () => Promise<void>; onWait: (message: string) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [pinError, setPinError] = useState('');
   const [connectionError, setConnectionError] = useState('');
@@ -18,8 +20,14 @@ export function PinForm({ run, entryId, refresh }: { run: number; entryId: strin
       await openItem(entryId, run, pin);
       await refresh();
     } catch (reason) {
-      if (reason instanceof PlayerConnectionError) setConnectionError(reason.message);
-      else setPinError((reason as Error).message);
+      if (reason instanceof PlayerMemoryWaitError) {
+        onWait(reason.message);
+        await refresh();
+      } else if (reason instanceof PlayerConnectionError) setConnectionError(reason.message);
+      else {
+        setPinError((reason as Error).message);
+        await refresh();
+      }
     } finally {
       setBusy(false);
     }

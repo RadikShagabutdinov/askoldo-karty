@@ -1,11 +1,41 @@
 import { Lock, LockOpen } from 'lucide-react';
-import { useEffect } from 'react';
-import { Availability, MemoryImage, entryTitle, playerApi, PlayerConnectionError, viewEntry, type PlayerEntry } from '@/entities/game';
+import { useEffect, useState } from 'react';
+import { Availability, MemoryImage, entryTitle, openEntry, playerApi, PlayerConnectionError, PlayerMemoryWaitError, requiresConfirmation, viewEntry, type PlayerEntry } from '@/entities/game';
 import { PinForm } from '@/features/open-item';
-import { Card } from '@/shared/ui';
+import { Button, Card, Message } from '@/shared/ui';
 
-export function PlayerMemoryPage({ run, entry, introduction, refresh }: {
-  run: number; entry: PlayerEntry; introduction: boolean; refresh: () => Promise<void>;
+function OpenEntryAction({ run, entry, refresh, onWait }: {
+  run: number; entry: PlayerEntry; refresh: () => Promise<void>; onWait: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function open() {
+    if (busy || entry.kind === 'item' || entry.openVersion === undefined) return;
+    setBusy(true);
+    setError('');
+    try {
+      await openEntry(entry.kind, entry.id, run, entry.openVersion);
+      await refresh();
+    } catch (reason) {
+      if (reason instanceof PlayerMemoryWaitError) onWait(reason.message);
+      else setError((reason as Error).message);
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <Button disabled={busy || entry.openVersion === undefined} onClick={open}>
+      {busy ? 'Открываем…' : requiresConfirmation(entry.kind) ? 'Да, подтверждаю' : 'Открыть воспоминание'}
+    </Button>
+    {error && <Message>{error}</Message>}
+  </>;
+}
+
+export function PlayerMemoryPage({ run, entry, refresh, onWait }: {
+  run: number; entry: PlayerEntry; refresh: () => Promise<void>; onWait: (message: string) => void;
 }) {
   const available = entry.body !== undefined;
   const { id, kind, viewVersion } = entry;
@@ -45,9 +75,13 @@ export function PlayerMemoryPage({ run, entry, introduction, refresh }: {
     {entry.hint && <p className="memory-copy">{entry.hint}</p>}
     {available ? <><Card className="memory-body memory-copy">{entry.body || 'Текст пока не добавлен.'}</Card>
       {entry.image && <MemoryImage src={playerApi + '/images/' + entry.image} />}</>
-      : introduction ? <p>Остальные воспоминания можно будет открывать через 10 минут после начала партии.</p>
-      : entry.kind === 'free' ? <p>Воспоминание пока недоступно.</p>
-      : entry.kind === 'item' ? <PinForm run={run} key={entry.id} entryId={entry.id} refresh={refresh} />
-      : <p>{entry.kind === 'music' ? 'Мастер откроет воспоминание, когда зазвучит песня.' : 'Мастер откроет воспоминание после отыгрыша сцены.'}</p>}
+      : <>
+        {!entry.openable && <p>{entry.kind === 'music' ? 'Мастер разрешит открыть воспоминание, когда зазвучит песня.'
+          : entry.kind === 'scene' ? 'Мастер разрешит открыть воспоминание после отыгрыша сцены.' : 'Воспоминание пока недоступно.'}</p>}
+        {entry.confirmationPrompt && entry.openable &&
+          <p className="memory-copy">{entry.confirmationPrompt}</p>}
+        {entry.openable && (entry.kind === 'item' ? <PinForm run={run} key={entry.id} entryId={entry.id} refresh={refresh} onWait={onWait} />
+          : <OpenEntryAction key={entry.id + '/' + entry.openVersion} run={run} entry={entry} refresh={refresh} onWait={onWait} />)}
+      </>}
   </article>;
 }

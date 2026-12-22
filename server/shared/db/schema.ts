@@ -18,6 +18,7 @@ export const parties = pgTable('party', {
   name: text().notNull(),
   run: integer().notNull().default(1),
   completionMessage: text('completion_message').notNull().default('Вы восстановили всю свою память! Все воспоминания и события вашего персонажа открыты.'),
+  openingWaitMessage: text('opening_wait_message').notNull().default('Кажется, твоя память ещё не работает так быстро. Сейчас ты не можешь вспомнить этот момент. Попробуй чуть позже.'),
   startedAt: timestamp('started_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 }, () => [uniqueIndex('single_party').on(sql`(true)`)]);
@@ -31,6 +32,7 @@ export const characters = pgTable('character', {
   codeHash: text('code_hash'),
   codeBox: text('code_box'),
   completionMessageRead: boolean('completion_message_read').notNull().default(false),
+  lastMemoryOpenedAt: timestamp('last_memory_opened_at', { withTimezone: true }),
   version: integer().notNull().default(1)
 }, t => [
   unique('character_party_number').on(t.partyId, t.number),
@@ -40,9 +42,10 @@ export const characters = pgTable('character', {
 export const memories = pgTable('memory', {
   id: uuid().primaryKey(),
   characterId: uuid('character_id').notNull().references(() => characters.id),
-  kind: text({ enum: ['free', 'item', 'music'] }).notNull(),
+  kind: text({ enum: ['free', 'item', 'music', 'confirmation'] }).notNull(),
   name: text().notNull(),
   hint: text().notNull(),
+  confirmationPrompt: text('confirmation_prompt').notNull().default(''),
   body: text().notNull(),
   imageFile: text('image_file'),
   audioFile: text('audio_file'),
@@ -51,6 +54,7 @@ export const memories = pgTable('memory', {
   itemNumber: text('item_number'),
   pinHash: text('pin_hash'),
   openedAt: timestamp('opened_at', { withTimezone: true }),
+  playerOpenedAt: timestamp('player_opened_at', { withTimezone: true }),
   viewedAt: timestamp('viewed_at', { withTimezone: true }),
   pinAttempts: integer('pin_attempts').notNull().default(0),
   pinWindowStart: timestamp('pin_window_start', { withTimezone: true }),
@@ -59,8 +63,10 @@ export const memories = pgTable('memory', {
   unique('memory_character_trait').on(t.characterId, t.traitSlot),
   check('memory_music_fields', sql`(${t.kind} = 'music' and ${t.traitSlot} is not null and ${t.traitSlot} in (1, 2)) or
     (${t.kind} <> 'music' and ${t.traitSlot} is null and ${t.trackUrl} is null and ${t.audioFile} is null)`),
-  check('memory_item_fields', sql`(${t.kind} in ('free', 'music') and ${t.itemNumber} is null and ${t.pinHash} is null) or
-    (${t.kind} = 'item' and ${t.itemNumber} is not null and ${t.pinHash} is not null)`)
+  check('memory_item_fields', sql`(${t.kind} in ('free', 'music', 'confirmation') and ${t.itemNumber} is null and ${t.pinHash} is null) or
+    (${t.kind} = 'item' and ${t.itemNumber} is not null and ${t.pinHash} is not null)`),
+  check('memory_confirmation_fields', sql`(${t.kind} in ('music', 'confirmation') and length(trim(${t.confirmationPrompt})) > 0) or
+    (${t.kind} not in ('music', 'confirmation') and ${t.confirmationPrompt} = '')`)
 ]);
 
 export const scenes = pgTable('scene', {
@@ -80,6 +86,7 @@ export const sceneMembers = pgTable('scene_member', {
   hint: text().notNull(),
   body: text().notNull(),
   quality: text().notNull().default(''),
+  openedAt: timestamp('opened_at', { withTimezone: true }),
   viewedAt: timestamp('viewed_at', { withTimezone: true }),
   version: integer().notNull().default(1)
 }, t => [

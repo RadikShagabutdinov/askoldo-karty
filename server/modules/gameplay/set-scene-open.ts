@@ -21,7 +21,7 @@ export function setSceneOpen(partyId: string, sceneId: string, run: number, vers
     const [updated] = await tx.update(scenes).set({ openedAt: open ? sql`clock_timestamp()` : null, version: version + 1 })
       .where(scope).returning({ openedAt: scenes.openedAt });
     if (!open) {
-      await tx.update(sceneMembers).set({ viewedAt: null })
+      await tx.update(sceneMembers).set({ openedAt: null, viewedAt: null })
         .where(and(eq(sceneMembers.partyId, partyId), eq(sceneMembers.sceneId, sceneId)));
     }
     return updated;

@@ -1,14 +1,16 @@
-export type Memory = { id: string; characterId: string; kind: 'item' | 'free' | 'music'; name: string; hint: string;
+export type Memory = { id: string; characterId: string; kind: 'item' | 'free' | 'music' | 'confirmation'; name: string; hint: string;
   traitSlot: number | null; trackUrl: string | null; audioFile: string | null; imageFile: string | null;
-  body: string; itemNumber: string | null; openedAt: string | null; viewedAt: string | null; version: number; available: boolean };
+  body: string; confirmationPrompt: string; itemNumber: string | null; openedAt: string | null; viewedAt: string | null; version: number; available: boolean };
 
 export type PlayerEntry = {
-  id: string; kind: 'free' | 'item' | 'scene' | 'music'; name: string; hint: string;
+  id: string; kind: Memory['kind'] | 'scene'; name: string; hint: string;
   itemNumber: string | null; viewedAt: string | null; body?: string; image?: string; viewVersion?: number;
+  openable: boolean; openVersion?: number; confirmationPrompt?: string;
 };
 
 export function entryKey(entry: PlayerEntry) { return entry.kind + '/' + entry.id; }
 export function entryTitle(entry: PlayerEntry) { return entry.kind === 'item' ? 'Предмет № ' + entry.itemNumber : entry.name; }
+export function requiresConfirmation(kind: PlayerEntry['kind']) { return kind === 'music' || kind === 'confirmation'; }
 
 export type EditableEntry = {
   id: string; source: 'memory' | 'scene'; name: string; hint: string; body: string; version: number; available: boolean;

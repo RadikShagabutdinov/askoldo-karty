@@ -1,4 +1,4 @@
-import { characterEntries, type Draft, type Scene } from '@/entities/game';
+import { characterEntries, memoryProgress, type Draft, type Scene } from '@/entities/game';
 import { MemoryEditor } from '@/features/edit-live-memory';
 import { SceneOpening } from '@/features/scene-opening';
 import { partyPath } from '@/shared/navigation';
@@ -27,7 +27,7 @@ export function RunningScene({ draft, scene, participantId, refresh }: {
     <Back path={scenesPath}>К сценам</Back>
     <h1>{scene.name}</h1>
     <p className="subtitle scene-status" role="status">{scene.openedAt ? 'Открыта' : 'Закрыта'}</p>
-    {scene.openedAt && draft.introductionLocked && <p className="subtitle">Игроки получат воспоминания через 10 минут после начала партии.</p>}
+    {scene.openedAt && draft.introductionLocked && <p className="subtitle">Игроки смогут открыть воспоминания через 10 минут после начала партии.</p>}
     <div className="section-head">
       <SceneOpening scene={scene} run={draft.run} refresh={refresh} />
       <ActionLink href={'#' + path + '/edit'}>Изменить сцену</ActionLink>
@@ -36,9 +36,11 @@ export function RunningScene({ draft, scene, participantId, refresh }: {
       <h2>Участники</h2>
       {people.length ? <div className="rows">{people.map(person => {
         const member = members.get(person.id)!;
+        const progress = memoryProgress(member.available, member.viewedAt);
+        const detail = scene.openedAt && !member.available ? 'Разрешено · игрок ещё не открыл' : progress.label;
         return <div className="scene-participant" key={person.id}>
           <Row title={'№ ' + person.number} path={path + '/participants/' + person.id}
-            detail={!scene.openedAt && member.quality ? 'Скрыто до открытия · ' + member.quality : undefined} />
+            detail={!scene.openedAt && member.quality ? detail + ' · Скрыто до открытия · ' + member.quality : detail} />
           {scene.openedAt && <ParticipantQuality member={member} scene={scene} number={person.number} run={draft.run} refresh={refresh} />}
         </div>;
       })}</div> : <p>У сцены нет участников.</p>}

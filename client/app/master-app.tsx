@@ -65,7 +65,7 @@ function Cabinet({ route, hash, logout, leaving, notice }: {
           <div className="cabinet-toolbar-actions">
             <GameExit logout={logout} leaving={leaving} />
             {draft && <PartyControls key={draft.run} run={draft.run}
-              started={Boolean(draft.startedAt)} completionMessage={draft.completionMessage} screen={screen} refresh={refresh} trigger={controlsTrigger}
+              started={Boolean(draft.startedAt)} completionMessage={draft.completionMessage} openingWaitMessage={draft.openingWaitMessage} screen={screen} refresh={refresh} trigger={controlsTrigger}
               onPasswordChanged={setPasswordChanged} />}
           </div>
         </div>

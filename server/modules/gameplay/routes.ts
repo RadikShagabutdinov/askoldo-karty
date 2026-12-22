@@ -9,16 +9,24 @@ import { playerCharacterQuery, readPlayerToken } from '@server/modules/auth';
 import { lockParty, missing } from '@server/modules/party-preparation';
 import { editEntry } from './edit-entry';
 import { openItem } from './open-item';
+import { openEntry } from './open-entry';
 import { openMusic } from './open-music';
 import { readCard } from './read-card';
 import { resetParty } from './reset-party';
 import { saveQuality } from './save-quality';
 import { setSceneOpen } from './set-scene-open';
 import { startParty } from './start-party';
-import { acknowledgeCompletion, saveCompletionMessage } from './completion-notice';
+import { acknowledgeCompletion, saveCompletionMessage, saveGameMessages } from './completion-notice';
 import { viewEntry } from './view-entry';
 
 export const masterGameplayRoutes = new Hono<PartyContext>()
+  .post('/messages', async c => {
+    const { run, openingWaitMessage, completionMessage } = await form(c);
+    return c.json(await saveGameMessages(c.get('partyId'), readRun(run), {
+      openingWaitMessage: field(openingWaitMessage, 'Сообщение при попытке вспомнить слишком рано', true, 4000).trim(),
+      completionMessage: field(completionMessage, 'Сообщение при полном восстановлении памяти', true, 4000).trim()
+    }));
+  })
   .post('/completion-message', async c => {
     const { run, message } = await form(c);
     return c.json(await saveCompletionMessage(c.get('partyId'), readRun(run), field(message, 'Сообщение', true, 4000).trim()));
@@ -94,9 +102,18 @@ export const playerGameplayRoutes = new Hono<PartyContext>()
     const token = readPlayerToken(c);
     if (!token) throw new ApiError(401, 'Войдите в партию.');
     const kind = c.req.param('kind');
-    if (kind !== 'free' && kind !== 'item' && kind !== 'music' && kind !== 'scene') invalid('Неизвестный тип воспоминания.');
+    if (kind !== 'free' && kind !== 'item' && kind !== 'music' && kind !== 'scene' && kind !== 'confirmation') invalid('Неизвестный тип воспоминания.');
     const { run, version } = await form(c);
     await viewEntry(c.get('partyId'), token, uuid(c.req.param('id')), kind, readRun(run), readVersion(version));
+    return c.body(null, 204);
+  })
+  .post('/entries/:kind/:id/open', bodyLimit({ maxSize: 4096 }), async c => {
+    const token = readPlayerToken(c);
+    if (!token) throw new ApiError(401, 'Войдите в партию.');
+    const kind = c.req.param('kind');
+    if (kind !== 'free' && kind !== 'music' && kind !== 'scene' && kind !== 'confirmation') invalid('Неизвестный способ открытия.');
+    const { run, version, confirmed } = await form(c);
+    await openEntry(c.get('partyId'), token, uuid(c.req.param('id')), kind, readRun(run), readVersion(version), confirmed === true);
     return c.body(null, 204);
   })
   .post('/memories/:id/open', bodyLimit({ maxSize: 4096 }), async c => {

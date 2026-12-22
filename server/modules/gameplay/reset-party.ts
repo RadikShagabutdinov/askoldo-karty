@@ -13,11 +13,11 @@ export function resetParty(partyId: string, run: number) {
     if (!party.startedAt) throw new ApiError(409, 'Партия уже ожидает старта.');
 
     const people = tx.select({ id: characters.id }).from(characters).where(eq(characters.partyId, partyId));
-    await tx.update(characters).set({ completionMessageRead: false }).where(eq(characters.partyId, partyId));
-    await tx.update(memories).set({ openedAt: null, viewedAt: null, pinAttempts: 0, pinWindowStart: null })
+    await tx.update(characters).set({ completionMessageRead: false, lastMemoryOpenedAt: null }).where(eq(characters.partyId, partyId));
+    await tx.update(memories).set({ openedAt: null, playerOpenedAt: null, viewedAt: null, pinAttempts: 0, pinWindowStart: null })
       .where(inArray(memories.characterId, people));
     await tx.update(scenes).set({ openedAt: null }).where(eq(scenes.partyId, partyId));
-    await tx.update(sceneMembers).set({ viewedAt: null, quality: '' }).where(eq(sceneMembers.partyId, partyId));
+    await tx.update(sceneMembers).set({ openedAt: null, viewedAt: null, quality: '' }).where(eq(sceneMembers.partyId, partyId));
     await tx.update(parties).set({ startedAt: null, run: run + 1 }).where(eq(parties.id, partyId));
     return { run: run + 1 };
   });

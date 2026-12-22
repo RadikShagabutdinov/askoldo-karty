@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { baseTrait, MemoryProgress, masterPartyApi, PinField, type Character, type Memory } from '@/entities/game';
+import { baseTrait, MemoryProgress, masterPartyApi, PinField, requiresConfirmation, type Character, type Memory } from '@/entities/game';
 import { go, partyPath } from '@/shared/navigation';
 import { Area, Back, Field, Message, NativeSelectOption, SelectField, SubmitForm } from '@/shared/ui';
 import { ImageField } from './image-field';
@@ -11,6 +11,9 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
   const [original] = useState(memory);
   const [id] = useState(() => original?.id ?? crypto.randomUUID());
   const [kind, setKind] = useState(original?.kind ?? (slot ? 'music' : 'free'));
+  const musicPrompt = 'Ты услышал свою песню?';
+  const confirmationPrompt = original?.kind === kind && original.confirmationPrompt
+    ? original.confirmationPrompt : kind === 'music' ? musicPrompt : '';
   const path = partyPath + (slot ? '/music' : '/characters/' + person.id);
   return <>
     <Back path={path}>{slot ? 'К музыке партии' : 'К персонажу № ' + person.number}</Back>
@@ -23,6 +26,7 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить воспоминание" save={async data => {
       await saveMedia(masterPartyApi + '/characters/' + person.id + '/memories', {
         id, run, version: original?.version ?? 0, kind, name: data.get('name'), hint: data.get('hint'), body: data.get('body'),
+        confirmationPrompt: data.get('confirmationPrompt') ?? '',
         itemNumber: data.get('itemNumber'), pin: data.get('pin') ?? '', trackUrl: data.get('trackUrl') ?? '',
         traitSlot: slot ?? Number(data.get('traitSlot')), removeImage: data.has('remove-image')
       }, data);
@@ -34,8 +38,9 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
         <NativeSelectOption value="free">Свободное</NativeSelectOption>
         <NativeSelectOption value="item">Предметное</NativeSelectOption>
         <NativeSelectOption value="music">Музыкальное</NativeSelectOption>
+        <NativeSelectOption value="confirmation">По подтверждению игрока</NativeSelectOption>
       </SelectField>}
-      {started && original?.openedAt && original.kind !== kind && <small>При смене способа открытия прежнее открытие будет сброшено.</small>}
+      {started && original && (original.available || original.openedAt) && original.kind !== kind && <small>При смене способа открытия прежнее открытие будет сброшено.</small>}
       {kind === 'music' && <>
         {!slot && <SelectField label="Черта персонажа" name="traitSlot" defaultValue={original?.traitSlot ?? 1}>
           <NativeSelectOption value="1">{baseTrait(person, 1) || 'Первая черта'}</NativeSelectOption>
@@ -50,6 +55,8 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
         <PinField autoComplete="new-password" required={original?.kind !== 'item'} />
         {original?.kind === 'item' && <small>Оставьте PIN пустым, чтобы сохранить прежний.</small>}
       </>}
+      {requiresConfirmation(kind) && <Area key={kind} label="Сообщение для подтверждения события" name="confirmationPrompt"
+        defaultValue={confirmationPrompt} required placeholder={kind === 'music' ? musicPrompt : 'Ты почувствовал запах кофе?'} />}
       <Area label="Подсказка" name="hint" defaultValue={original?.hint} />
       <Area label="Личный текст" name="body" defaultValue={original?.body} />
       <ImageField saved={original?.imageFile} />

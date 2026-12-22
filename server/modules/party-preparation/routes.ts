@@ -57,7 +57,7 @@ export const partyPreparationRoutes = new Hono<PartyContext>()
     const { body, files } = await mediaForm(c);
     const recordFields = record(body);
     const kind = body.kind;
-    if (kind !== 'free' && kind !== 'item' && kind !== 'music') invalid('Выберите способ открытия.');
+    if (kind !== 'free' && kind !== 'item' && kind !== 'music' && kind !== 'confirmation') invalid('Выберите способ открытия.');
     if ([...files.keys()].some(key => key !== 'image' && !(key === 'audio' && kind === 'music'))) invalid('Проверьте тип вложения.');
     const traitSlot = kind === 'music' ? Number(body.traitSlot) : null;
     if (kind === 'music' && traitSlot !== 1 && traitSlot !== 2) invalid('Выберите черту персонажа.');
@@ -65,11 +65,17 @@ export const partyPreparationRoutes = new Hono<PartyContext>()
     if (trackUrl && (!URL.canParse(trackUrl) || !['https:', 'http:'].includes(new URL(trackUrl).protocol))) invalid('Укажите ссылку HTTP или HTTPS.');
     const name = field(body.name, 'Название', true, 256).trim();
     const hint = field(body.hint, 'Подсказка');
+    let confirmationPrompt: string | undefined = '';
+    if (kind === 'confirmation' || (kind === 'music' && body.confirmationPrompt !== undefined)) {
+      confirmationPrompt = field(body.confirmationPrompt, 'Текст подтверждения', true).trim();
+    } else if (kind === 'music') {
+      confirmationPrompt = undefined;
+    }
     const text = field(body.body, 'Личный текст');
     const itemNumber = kind === 'item' ? digits(body.itemNumber, 'Номер предмета') : null;
     const pin = field(body.pin, 'PIN', false, 256);
     if (kind === 'item' && pin && !/^\d+$/.test(pin)) invalid('PIN должен состоять из цифр.');
-    return c.json(await saveMemory(partyId, characterId, { ...recordFields, kind, name, hint, body: text, itemNumber, pin, traitSlot, trackUrl,
+    return c.json(await saveMemory(partyId, characterId, { ...recordFields, kind, name, hint, confirmationPrompt, body: text, itemNumber, pin, traitSlot, trackUrl,
       image: files.get('image'), audio: files.get('audio'), removeImage: body.removeImage === true }));
   })
   .post('/scenes/order', async c => {

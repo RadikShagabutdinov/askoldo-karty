@@ -4,13 +4,15 @@ import type { EditableEntry, Memory, PlayerEntry } from './memory';
 export type Party = { name: string; startedAt: string | null };
 export type Scene = { id: string; name: string; position: number; version: number; openedAt: string | null };
 export type Member = { characterId: string; sceneId: string; imageFile: string | null; hint: string; body: string; quality: string; version: number;
-  viewedAt: string | null };
-export type Draft = Party & { introductionLocked: boolean; run: number; completionMessage: string; people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };
+  viewedAt: string | null; available: boolean };
+export type Draft = Party & { introductionLocked: boolean; run: number; completionMessage: string; openingWaitMessage: string;
+  people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };
 
 export type CompletionMessage = { message: string; read: boolean };
 
 export type Card = { status: 'waiting' } | {
   status: 'intro' | 'started'; run: number; number: string; qualities: Quality[]; completionNotice: CompletionMessage | null; entries: PlayerEntry[];
+  nextOpenAt: string | null; serverNow: string; openingWaitMessage: string;
 };
 
 export function characterEntries(draft: Draft, characterId: string): EditableEntry[] {
@@ -20,7 +22,7 @@ export function characterEntries(draft: Draft, characterId: string): EditableEnt
     })),
     ...draft.members.filter(member => member.characterId === characterId).map(member => {
       const scene = draft.scenes.find(scene => scene.id === member.sceneId)!;
-      return { ...member, id: scene.id, source: 'scene' as const, name: scene.name, available: !draft.introductionLocked && Boolean(scene.openedAt) };
+      return { ...member, id: scene.id, source: 'scene' as const, name: scene.name };
     })
   ];
 }

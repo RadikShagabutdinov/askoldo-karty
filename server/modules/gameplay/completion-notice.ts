@@ -15,6 +15,15 @@ export function saveCompletionMessage(partyId: string, run: number, message: str
   });
 }
 
+export function saveGameMessages(partyId: string, run: number, messages: { openingWaitMessage: string; completionMessage: string }) {
+  return db.transaction(async tx => {
+    const party = await lockParty(tx, partyId);
+    requireRun(party.run, run);
+    await tx.update(parties).set(messages).where(eq(parties.id, partyId));
+    return messages;
+  });
+}
+
 export function acknowledgeCompletion(partyId: string, token: string, run: number) {
   return db.transaction(async tx => {
     await lockParty(tx, partyId, 'share');
