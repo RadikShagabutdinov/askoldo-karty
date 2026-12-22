@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
-import { Button, Message } from '../../../shared/ui';
-import { masterPartyApi, masterRequest, type Character } from '../../../entities/game';
+import { Button, Message } from '@/shared/ui';
+import { masterPartyApi, masterRequest, type Character } from '@/entities/game';
 
 export function PlayerCode({ person }: { person: Character }) {
   const [code, setCode] = useState('');

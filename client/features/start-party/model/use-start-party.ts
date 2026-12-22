@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { masterPartyApi, masterRequest } from '../../../entities/game';
+import { masterPartyApi, masterRequest } from '@/entities/game';
 
 type Incomplete = { number: string; fields: string[] };
 

@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, or } from 'drizzle-orm';
-import { characters, memories, sceneMembers, scenes, type Transaction } from '../db';
-import { ApiError } from '../http';
+import { characters, memories, sceneMembers, scenes, type Transaction } from '@server/shared/db';
+import { ApiError } from '@server/shared/http';
 import { imageResponse } from './index';
 
 export const memoryAvailable = or(eq(memories.kind, 'free'), isNotNull(memories.openedAt));

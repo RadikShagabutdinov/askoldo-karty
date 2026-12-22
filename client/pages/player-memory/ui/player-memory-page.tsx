@@ -1,7 +1,7 @@
 import { Lock, LockOpen } from 'lucide-react';
-import { Availability, MemoryImage, entryTitle, playerApi, type PlayerEntry } from '../../../entities/game';
-import { PinForm } from '../../../features/open-item';
-import { Card } from '../../../shared/ui';
+import { Availability, MemoryImage, entryTitle, playerApi, type PlayerEntry } from '@/entities/game';
+import { PinForm } from '@/features/open-item';
+import { Card } from '@/shared/ui';
 
 export function PlayerMemoryPage({ run, entry, refresh }: {
   run: number; entry: PlayerEntry; refresh: () => Promise<void>;

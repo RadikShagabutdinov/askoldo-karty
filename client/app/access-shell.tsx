@@ -1,6 +1,6 @@
 import { Tabs } from 'radix-ui';
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { useTabSwipe } from '../shared/lib';
+import { useTabSwipe } from '@/shared/lib';
 import { GameShell } from './game-shell';
 import type { Role } from './routes';
 import { roles, TabIndicator } from './tab-motion';

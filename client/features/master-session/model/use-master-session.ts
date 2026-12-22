@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { masterSessionEnded } from '../../../entities/game';
-import { requestHttp } from '../../../shared/api';
+import { masterSessionEnded } from '@/entities/game';
+import { requestHttp } from '@/shared/api';
 
 type Screen = 'loading' | 'login' | 'cabinet' | 'unavailable';
 const cabinetApi = '/api/admin/cabinet';

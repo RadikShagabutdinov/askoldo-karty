@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { masterPartyApi, masterRequest, type Scene } from '../../../entities/game';
-import { AlertDialog, AlertDialogTrigger, Button, ConfirmationContent, Message } from '../../../shared/ui';
+import { masterPartyApi, masterRequest, type Scene } from '@/entities/game';
+import { AlertDialog, AlertDialogTrigger, Button, ConfirmationContent, Message } from '@/shared/ui';
 
 const actions = {
   open: {

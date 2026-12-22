@@ -1,7 +1,7 @@
 import { and, eq, gt, isNotNull, lte, sql } from 'drizzle-orm';
-import { verifyCode } from '../../shared/codes';
-import { characters, db, parties, playerAttempts, playerSessions, type Transaction } from '../../shared/db';
-import { ApiError } from '../../shared/http';
+import { verifyCode } from '@server/shared/codes';
+import { characters, db, parties, playerAttempts, playerSessions, type Transaction } from '@server/shared/db';
+import { ApiError } from '@server/shared/http';
 import { createToken, isSessionToken, sessionSeconds, tokenHash } from './session';
 
 const dummyCodeHash = 'scrypt-v1$' + '0'.repeat(32) + '$' + '0'.repeat(128);

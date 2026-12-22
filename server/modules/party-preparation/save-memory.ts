@@ -1,19 +1,19 @@
 import { and, eq } from 'drizzle-orm';
-import { hashCode } from '../../shared/codes';
-import { characters, memories } from '../../shared/db';
-import { invalid } from '../../shared/http';
-import { belongsToCharacter, conflict, draftMediaWrite, missing } from './party-records';
+import { hashCode } from '@server/shared/codes';
+import { characters, memories } from '@server/shared/db';
+import { invalid } from '@server/shared/http';
+import { belongsToCharacter, conflict, partyMediaWrite, missing } from './party-records';
 
 type MemoryUpdate = {
-  id: string; version: number; kind: 'free' | 'item' | 'music'; name: string; hint: string; body: string;
+  id: string; version: number; run: number; kind: 'free' | 'item' | 'music'; name: string; hint: string; body: string;
   traitSlot: number | null; trackUrl: string | null; image?: File; audio?: File; removeImage: boolean;
   itemNumber: string | null; pin: string;
 };
 
-export async function saveMemory(partyId: string, characterId: string, { id, version, pin, image, audio, removeImage, ...values }: MemoryUpdate) {
+export async function saveMemory(partyId: string, characterId: string, { id, version, run, pin, image, audio, removeImage, ...values }: MemoryUpdate) {
   const { kind } = values;
   const hash = kind === 'item' && pin ? await hashCode(pin) : null;
-  await draftMediaWrite(partyId, async (tx, files) => {
+  await partyMediaWrite(partyId, run, async (tx, files) => {
     const [person] = await tx.select({ id: characters.id }).from(characters)
       .where(belongsToCharacter(partyId, characterId));
     if (!person) missing();
@@ -32,7 +32,10 @@ export async function saveMemory(partyId: string, characterId: string, { id, ver
       if (!saved.length) conflict();
     } else {
       if (kind === 'item' && previous.kind !== 'item' && !hash) invalid('Введите PIN с наклейки.');
+      const changedKind = kind !== previous.kind;
       const saved = await tx.update(memories).set({ ...values, ...media, version: version + 1,
+        ...(changedKind && { openedAt: null }),
+        ...((changedKind || hash) && { pinAttempts: 0, pinWindowStart: null }),
         pinHash: kind === 'item' && !hash ? undefined : hash }).where(sameEntry).returning({ id: memories.id });
       if (!saved.length) conflict();
     }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { masterPartyApi, masterRequest } from '../../../entities/game';
-import { AlertDialog, ConfirmationContent } from '../../../shared/ui';
+import { masterPartyApi, masterRequest } from '@/entities/game';
+import { AlertDialog, ConfirmationContent } from '@/shared/ui';
 
 export function ResetParty({ run, refresh, open, onOpenChange, restoreFocus }: {
   run: number;

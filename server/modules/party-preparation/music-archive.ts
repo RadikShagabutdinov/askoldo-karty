@@ -4,9 +4,9 @@ import { extname } from 'node:path';
 import { Readable } from 'node:stream';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import yazl from 'yazl';
-import { characters, db, memories, parties } from '../../shared/db';
-import { ApiError } from '../../shared/http';
-import { mediaPath } from '../../shared/media';
+import { characters, db, memories, parties } from '@server/shared/db';
+import { ApiError } from '@server/shared/http';
+import { mediaPath } from '@server/shared/media';
 import { missing } from './party-records';
 
 export async function musicArchive(partyId: string) {
@@ -17,7 +17,7 @@ export async function musicArchive(partyId: string) {
     for (const { stream } of entries) stream.destroy();
   }
   try {
-    // Open the selected files while draft writes are locked. A replacement during download
+    // Open the selected files while party writes are locked. A replacement during download
     // can then unlink its predecessor without changing the archive being streamed.
     await db.transaction(async tx => {
       const [party] = await tx.select({ id: parties.id }).from(parties).where(eq(parties.id, partyId)).for('share');

@@ -1,5 +1,5 @@
-import { requestHttp } from '../../../shared/api';
-import type { Card } from '../model/party';
+import { requestHttp } from '@/shared/api';
+import type { Card } from '@/entities/game/model/party';
 
 export const playerApi = '/api/player';
 

@@ -1,28 +1,31 @@
 import { and, eq } from 'drizzle-orm';
-import { sceneMembers, scenes } from '../../shared/db';
-import { conflict, draftMediaWrite } from './party-records';
+import { sceneMembers, scenes } from '@server/shared/db';
+import { conflict, partyMediaWrite } from './party-records';
 
 type SceneUpdate = {
-  id: string; version: number; name: string;
+  id: string; version: number; run: number; name: string;
   members: { characterId: string; hint: string; body: string; image?: File; removeImage: boolean }[];
 };
 
-export async function saveScene(partyId: string, { id, version, name, members }: SceneUpdate) {
-  await draftMediaWrite(partyId, async (tx, files) => {
+export async function saveScene(partyId: string, { id, version, run, name, members }: SceneUpdate) {
+  await partyMediaWrite(partyId, run, async (tx, files) => {
     const saved = version === 0
       ? await tx.insert(scenes).values({ id, partyId, name }).onConflictDoNothing().returning({ id: scenes.id })
       : await tx.update(scenes).set({ name, version: version + 1 })
         .where(and(eq(scenes.id, id), eq(scenes.partyId, partyId), eq(scenes.version, version))).returning({ id: scenes.id });
     if (!saved.length) conflict();
     const previous = await tx.select().from(sceneMembers).where(eq(sceneMembers.sceneId, id));
-    const oldImages = new Map(previous.map(member => [member.characterId, member.imageFile]));
+    const oldMembers = new Map(previous.map(member => [member.characterId, member]));
     const rows = [];
     for (const { image, removeImage, ...member } of members) {
-      const imageFile = await files.replace(oldImages.get(member.characterId) ?? null, image, 'image', removeImage);
-      oldImages.delete(member.characterId);
-      rows.push({ ...member, partyId, sceneId: id, imageFile });
+      const old = oldMembers.get(member.characterId);
+      const imageFile = await files.replace(old?.imageFile ?? null, image, 'image', removeImage);
+      oldMembers.delete(member.characterId);
+      const unchanged = old && old.hint === member.hint && old.body === member.body && old.imageFile === imageFile;
+      const memberVersion = old ? old.version + (unchanged ? 0 : 1) : 1;
+      rows.push({ ...member, partyId, sceneId: id, imageFile, version: memberVersion });
     }
-    for (const removed of oldImages.values()) await files.replace(removed, undefined, 'image', true);
+    for (const removed of oldMembers.values()) await files.replace(removed.imageFile, undefined, 'image', true);
     if (version) await tx.delete(sceneMembers).where(eq(sceneMembers.sceneId, id));
     await tx.insert(sceneMembers).values(rows);
   });

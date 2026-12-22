@@ -11,6 +11,13 @@ export const uuidPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 export function invalid(message: string): never { throw new ApiError(400, message); }
 
+export function readVersion(value: unknown) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 2147483647) {
+    invalid('Обновите страницу, чтобы получить текущую версию записи.');
+  }
+  return value;
+}
+
 export function uuid(value: unknown) {
   if (typeof value !== 'string' || !uuidPattern.test(value)) invalid('Некорректный идентификатор записи.');
   return value.toLowerCase();

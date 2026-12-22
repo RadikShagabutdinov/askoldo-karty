@@ -1,22 +1,23 @@
 import { and, eq } from 'drizzle-orm';
-import { characters, db, parties, type Transaction } from '../../shared/db';
-import { FileChanges } from '../../shared/media';
-import { ApiError } from '../../shared/http';
+import { characters, db, parties, type Transaction } from '@server/shared/db';
+import { FileChanges } from '@server/shared/media';
+import { ApiError } from '@server/shared/http';
+import { requireRun } from '@server/shared/http/party-run';
 
 export function missing(): never { throw new ApiError(404, 'Запись не найдена в этой партии.'); }
 export function conflict(): never {
   throw new ApiError(409, 'Запись уже сохранена или изменилась. Откройте её заново, чтобы увидеть сохранённый вариант.');
 }
 
-export async function lockParty(tx: Transaction, id: string) {
-  const [party] = await tx.select().from(parties).where(eq(parties.id, id)).for('update');
+export async function lockParty(tx: Transaction, id: string, mode: 'update' | 'share' = 'update') {
+  const [party] = await tx.select().from(parties).where(eq(parties.id, id)).for(mode);
   return party ?? missing();
 }
 
-export function draftWrite<T>(partyId: string, save: (tx: Transaction) => Promise<T>) {
+export function partyWrite<T>(partyId: string, run: number, save: (tx: Transaction) => Promise<T>) {
   return db.transaction(async tx => {
     const party = await lockParty(tx, partyId);
-    if (party.startedAt) throw new ApiError(409, 'Партия уже началась. Откройте экран проведения.');
+    requireRun(party.run, run);
     return save(tx);
   });
 }
@@ -25,12 +26,12 @@ export function belongsToCharacter(partyId: string, id: string) {
   return and(eq(characters.partyId, partyId), eq(characters.id, id));
 }
 
-export async function draftMediaWrite<T>(partyId: string, save: (tx: Transaction, files: FileChanges) => Promise<T>) {
+export async function partyMediaWrite<T>(partyId: string, run: number, save: (tx: Transaction, files: FileChanges) => Promise<T>) {
   const files = new FileChanges();
   // If the connection drops during COMMIT, keep both generations until its outcome is known.
   let awaitingCommit = false;
   try {
-    const result = await draftWrite(partyId, async tx => {
+    const result = await partyWrite(partyId, run, async tx => {
       const saved = await save(tx, files);
       awaitingCommit = true;
       return saved;

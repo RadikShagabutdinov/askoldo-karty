@@ -1,5 +1,5 @@
-import { masterPartyApi, MemoryImage } from '../../../entities/game';
-import { CheckField, Field } from '../../../shared/ui';
+import { masterPartyApi, MemoryImage } from '@/entities/game';
+import { CheckField, Field } from '@/shared/ui';
 
 export function ImageField({ saved, name = 'image' }: { saved?: string | null; name?: string }) {
   return <>

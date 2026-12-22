@@ -1,15 +1,8 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db, scenes } from '../../shared/db';
-import { ApiError, invalid } from '../../shared/http';
-import { requireRun } from './party-run';
-import { lockParty, missing } from '../party-preparation';
-
-export function readSceneVersion(value: unknown) {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 2147483647) {
-    invalid('Обновите страницу, чтобы получить текущую версию сцены.');
-  }
-  return value;
-}
+import { db, scenes } from '@server/shared/db';
+import { ApiError } from '@server/shared/http';
+import { requireRun } from '@server/shared/http/party-run';
+import { lockParty, missing } from '@server/modules/party-preparation';
 
 export function setSceneOpen(partyId: string, sceneId: string, run: number, version: number, open: boolean) {
   return db.transaction(async tx => {

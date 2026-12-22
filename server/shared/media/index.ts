@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { extname, join, resolve, sep } from 'node:path';
-import { ApiError, invalid } from '../http';
+import { ApiError, invalid } from '@server/shared/http';
 
 const mimeTypes: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp',

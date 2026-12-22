@@ -1,7 +1,7 @@
-import type { Character, Draft } from '../../../entities/game';
-import { PlayerCode } from '../../../features/reveal-player-code';
-import { partyPath } from '../../../shared/navigation';
-import { ActionLink, Back, Row } from '../../../shared/ui';
+import type { Character, Draft } from '@/entities/game';
+import { PlayerCode } from '@/features/reveal-player-code';
+import { partyPath } from '@/shared/navigation';
+import { ActionLink, Back, Row } from '@/shared/ui';
 
 export function DraftCharacter({ draft, person }: { draft: Draft; person: Character }) {
   const base = partyPath;
@@ -12,7 +12,7 @@ export function DraftCharacter({ draft, person }: { draft: Draft; person: Charac
     <h1>Персонаж № {person.number}</h1>
     <p className="subtitle">{[person.trait1, person.trait2].filter(Boolean).join(' · ') || 'Черты пока не указаны'}</p>
     <ActionLink href={'#' + path + '/edit'}>Изменить карточку</ActionLink>
-    <PlayerCode person={person} />
+    <PlayerCode key={person.id + '/' + person.version} person={person} />
     <section><div className="section-head"><h2>Воспоминания</h2>
       <ActionLink href={'#' + path + '/memories/new'}>Добавить воспоминание</ActionLink></div>
       <div className="rows">{draft.memories.filter(m => m.characterId === person.id).map(m => <Row key={m.id} path={path + '/memories/' + m.id}

@@ -1,12 +1,12 @@
 import { and, eq } from 'drizzle-orm';
-import { characters, db, memories, sceneMembers } from '../../shared/db';
-import { ApiError } from '../../shared/http';
-import { belongsToCharacter, conflict, lockParty, missing } from '../party-preparation';
-import { requireRun } from './party-run';
+import { characters, db, memories, sceneMembers, scenes } from '@server/shared/db';
+import { ApiError } from '@server/shared/http';
+import { belongsToCharacter, conflict, lockParty, missing } from '@server/modules/party-preparation';
+import { requireRun } from '@server/shared/http/party-run';
 
-type EntryUpdate = { run: number; kind: 'memory' | 'scene'; version: number; hint: string; body: string };
+type EntryUpdate = { run: number; kind: 'memory' | 'scene'; version: number; sceneVersion?: number; hint: string; body: string };
 
-export function editEntry(partyId: string, characterId: string, entryId: string, { kind, version, run, ...values }: EntryUpdate) {
+export function editEntry(partyId: string, characterId: string, entryId: string, { kind, version, sceneVersion, run, ...values }: EntryUpdate) {
   return db.transaction(async tx => {
     const party = await lockParty(tx, partyId);
     requireRun(party.run, run);
@@ -20,13 +20,19 @@ export function editEntry(partyId: string, characterId: string, entryId: string,
       : and(eq(sceneMembers.partyId, partyId), eq(sceneMembers.sceneId, entryId), eq(sceneMembers.characterId, characterId));
     const [previous] = await tx.select({ hint: table.hint, body: table.body, version: table.version }).from(table).where(scope);
     if (!previous) missing();
+    const sceneScope = and(eq(scenes.partyId, partyId), eq(scenes.id, entryId));
+    const [scene] = kind === 'scene' ? await tx.select({ version: scenes.version }).from(scenes).where(sceneScope) : [];
+    const sameScene = kind === 'memory' || scene?.version === sceneVersion;
     const sameText = previous.hint === values.hint && previous.body === values.body;
-    if (sameText && (previous.version === version || previous.version === version + 1)) {
+    const repeatedEdit = previous.version === version + 1 &&
+      (kind === 'memory' || (sceneVersion !== undefined && scene?.version === sceneVersion + 1));
+    if (sameText && ((previous.version === version && sameScene) || repeatedEdit)) {
       return { version: previous.version };
     }
-    if (previous.version !== version) conflict();
+    if (previous.version !== version || !sameScene) conflict();
     const [saved] = await tx.update(table).set({ ...values, version: version + 1 }).where(scope)
       .returning({ version: table.version });
+    if (scene) await tx.update(scenes).set({ version: scene.version + 1 }).where(sceneScope);
     return saved;
   });
 }

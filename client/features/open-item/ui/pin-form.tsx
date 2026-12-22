@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Button, Message } from '../../../shared/ui';
-import { openItem, PinField, PlayerConnectionError } from '../../../entities/game';
+import { Button, Message } from '@/shared/ui';
+import { openItem, PinField, PlayerConnectionError } from '@/entities/game';
 
 export function PinForm({ run, entryId, refresh }: { run: number; entryId: string; refresh: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);

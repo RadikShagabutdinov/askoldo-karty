@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readdirSync } from 'node:fs';
-import type { createApp } from '../app';
+import type { createApp } from '@server/app';
 
 export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>, 'request'>, master: string, run: number) {
   const admin = '/api/admin/party';
@@ -40,9 +40,9 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   const login = async (index: number) => (await request(player + '/login', 204, '', { number: String(index + 1), code }))
     .headers.get('set-cookie')!.split(';')[0];
   for (const [i, id] of people.entries()) {
-    await request(admin + '/characters', 200, master, { id, version: 0, number: String(i + 1), trait1: 'Гнев', trait2: 'Страх', code });
+    await request(admin + '/characters', 200, master, { id, run, version: 0, number: String(i + 1), trait1: 'Гнев', trait2: 'Страх', code });
   }
-  const base = { version: 0, hint: 'Прислушайтесь', body: 'Секрет', pin: '' };
+  const base = { run, version: 0, hint: 'Прислушайтесь', body: 'Секрет', pin: '' };
   const first = { ...base, id: randomUUID(), kind: 'music', name: 'У окна', traitSlot: 1, trackUrl: 'https://music.yandex.ru/album/1/track/2' };
   await request(memoryPath(0), 200, master, first, { image: png });
   await request(memoryPath(0), 409, master, { ...first, id: randomUUID() });
@@ -61,12 +61,13 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   const free = randomUUID(), item = randomUUID();
   await request(memoryPath(0), 200, master, { ...base, id: free, name: 'Комната', kind: 'free' }, { image: png });
   await request(memoryPath(0), 200, master, { ...base, id: item, name: 'Стол', kind: 'item', pin: '2468', itemNumber: '3' }, { image: png });
-  const sceneData = { id: scene, name: 'Встреча', version: 0, members: people.map(characterId => ({ characterId, hint: '', body: characterId })) };
+  const sceneData = { id: scene, run, name: 'Встреча', version: 0, members: people.map(characterId => ({ characterId, hint: '', body: characterId })) };
   await request(admin + '/scenes', 200, master, sceneData, Object.fromEntries(people.map(id => ['image-' + id, png])));
   const before = await draft();
   await request(admin + '/scenes', 200, master, { ...sceneData, name: 'В окне', version: 1 });
   const saved = await draft();
-  type Entry = { id: string; imageFile: string; audioFile: string };
+  type Entry = { id: string; imageFile: string; audioFile: string; openedAt: string | null; version: number };
+  type Member = { sceneId: string; characterId: string; imageFile: string; version: number };
   const row = (id: string): Entry => saved.memories.find((m: Entry) => m.id === id);
   const images: string[] = people.map(id => saved.members.find((m: { characterId: string }) => m.characterId === id).imageFile);
   assert.deepEqual(new Set(images), new Set(before.members
@@ -88,10 +89,10 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await request(admin + '/music.zip', 401, '');
   const archive = Buffer.from(await (await request(admin + '/music.zip', 200, master)).arrayBuffer());
   for (const name of ['1-1 У окна.wav', '1-2 Море.wav', '2-1 Море.wav', '2-2 Море.wav']) assert.ok(archive.includes(Buffer.from(name)));
-  await request(openMusic, 409, master, { run });
+  await request(openMusic, 409, master, { run, version: 2 });
   await request(admin + '/start', 200, master, { run });
   await request(openMusic, 401, cookies[0], {});
-  await request(memoryPath(0), 409, master, { ...first, version: 2 }, { audio });
+  await request(memoryPath(0), 409, master, { ...first, run: run - 1, version: 2 }, { audio });
   const closed = await card(cookies[0]);
   assert.deepEqual(closed.entries.find((entry: Entry) => entry.id === first.id), {
     id: first.id, kind: 'music', name: 'Музыка · 1', hint: first.hint, itemNumber: null
@@ -100,7 +101,8 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await getImage(row(free).imageFile, 200);
   for (const file of [row(item).imageFile, row(first.id).imageFile, ...images]) await getImage(file, 404);
   await request(player + '/memories/' + first.id + '/open', 404, cookies[0], { run, pin: '2468' });
-  const [a, b] = await Promise.all([request(openMusic, 200, master, { run }), request(openMusic, 200, master, { run })]);
+  await request(openMusic, 400, master, { run });
+  const [a, b] = await Promise.all([1, 2].map(() => request(openMusic, 200, master, { run, version: 2 })));
   assert.deepEqual(await a.json(), await b.json());
   const opened = await card(await login(0));
   assert.equal(opened.entries.find((m: Entry) => m.id === first.id).image, row(first.id).imageFile);
@@ -136,6 +138,120 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
     await getImage(images[index], 200, cookie);
   }
 
+  // Edit prepared material while the same run is in progress.
+  const active = await draft();
+  const late = { id: randomUUID(), run, version: 0, number: '3', trait1: '', trait2: '', code: '' };
+  await request(admin + '/characters', 401, cookies[0], late);
+  await request(admin + '/characters', 400, master, { ...late, run: undefined });
+  await request(admin + '/characters', 200, master, late);
+  assert.ok(!(await (await request(player + '/characters', 200, '')).json()).includes('3'));
+  await request(admin + '/characters', 200, master, { ...late, version: 1, code, trait1: 'Покой' });
+  let lateCookie = await login(2);
+  assert.deepEqual(await card(lateCookie), { status: 'started', run, number: '3', trait1: 'Покой', trait2: '', entries: [] });
+  const renamed = { ...late, number: '4', version: 2, trait1: 'Покой', trait2: 'Радость' };
+  await request(admin + '/characters', 200, master, renamed);
+  assert.deepEqual(await card(lateCookie), { status: 'started', run, number: '4', trait1: 'Покой', trait2: 'Радость', entries: [] });
+  await request(admin + '/characters', 409, master, renamed);
+  assert.ok((await (await request(player + '/characters', 200, '')).json()).includes('4'));
+  assert.ok(!(await (await request(player + '/characters', 200, '')).json()).includes('3'));
+  await request(admin + '/characters', 200, master, { ...renamed, version: 3, code: '4321' });
+  await request(player + '/card', 401, lateCookie);
+  lateCookie = (await request(player + '/login', 204, '', { number: '4', code: '4321' })).headers.get('set-cookie')!.split(';')[0];
+  const lateFree = { ...base, id: randomUUID(), name: 'Новая карточка', kind: 'free' };
+  await request(admin + '/characters/' + late.id + '/memories', 200, master, lateFree);
+  assert.equal((await card(lateCookie)).entries.find((entry: Entry) => entry.id === lateFree.id).body, base.body);
+  const lateScene = { ...sceneData, id: randomUUID(), name: 'Новая сцена', members: [{ characterId: late.id, hint: '', body: 'Секрет сцены' }] };
+  await request(admin + '/scenes', 200, master, lateScene);
+  assert.equal((await card(lateCookie)).entries.find((entry: Entry) => entry.id === lateScene.id).body, undefined);
+
+  const firstOpened = active.memories.find((entry: Entry) => entry.id === first.id);
+  await request(memoryPath(0), 401, cookies[0], { ...first, version: firstOpened.version });
+  await request(memoryPath(0), 200, master, { ...first, version: firstOpened.version, name: 'Новая песня',
+    trackUrl: 'https://example.com/new', body: 'Новый текст песни' }, { audio, image: png });
+  const editedSong = (await draft()).memories.find((entry: Entry) => entry.id === first.id);
+  assert.equal(editedSong.openedAt, firstOpened.openedAt);
+  assert.equal(editedSong.trackUrl, 'https://example.com/new');
+  assert.notEqual(editedSong.audioFile, firstOpened.audioFile);
+  assert.notEqual(editedSong.imageFile, firstOpened.imageFile);
+  const editedSongCard = (await card(cookies[0])).entries.find((entry: Entry) => entry.id === first.id);
+  assert.equal(editedSongCard.name, 'Новая песня');
+  assert.equal(editedSongCard.body, 'Новый текст песни');
+  assert.equal(editedSongCard.image, editedSong.imageFile);
+  await getImage(editedSong.imageFile, 200);
+  await getImage(editedSong.imageFile, 404, cookies[1]);
+  await getImage(firstOpened.imageFile, 404);
+  assert.ok(!readdirSync(process.env.MEDIA_DIR!).includes(firstOpened.audioFile));
+  await request(memoryPath(0), 409, master, { ...first, version: firstOpened.version }, { audio });
+  await request(memoryPath(0), 409, master, { ...first, id: randomUUID() });
+  const concurrentNames = ['Первый вариант', 'Второй вариант'];
+  const concurrent = await Promise.all(concurrentNames.map(name => app.request(memoryPath(0), {
+    method: 'POST', headers: { Cookie: master, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...first, name, version: editedSong.version })
+  })));
+  assert.deepEqual(concurrent.map(response => response.status).sort(), [200, 409]);
+  const winner = (await draft()).memories.find((entry: Entry) => entry.id === first.id);
+  assert.equal(winner.name, concurrentNames[concurrent.findIndex(response => response.status === 200)]);
+  assert.equal(winner.version, editedSong.version + 1);
+  assert.equal(winner.openedAt, editedSong.openedAt);
+  assert.equal((await card(cookies[0])).entries.find((entry: Entry) => entry.id === first.id).name, winner.name);
+  await request(openMusic, 409, master, { run, version: editedSong.version });
+  assert.equal((await (await request(openMusic, 200, master, { run, version: winner.version })).json()).openedAt, winner.openedAt);
+
+  const secondSongOpen = admin + '/music/' + otherSong + '/open';
+  await request(memoryPath(0), 200, master, { ...first, id: otherSong, version: 1, name: 'Секретная песня', traitSlot: 2 });
+  await request(secondSongOpen, 409, master, { run, version: 1 });
+  const hiddenSong = (await card(cookies[0])).entries.find((entry: Entry) => entry.id === otherSong);
+  assert.equal(hiddenSong.name, 'Музыка · 2');
+  assert.equal(hiddenSong.body, undefined);
+  await request(secondSongOpen, 200, master, { run, version: 2 });
+  const converted = { ...base, id: otherSong, version: 2, kind: 'item', name: 'Новый предмет', itemNumber: '5', pin: '0000' };
+  await request(memoryPath(0), 400, master, { ...converted, pin: 'abc' });
+  await request(memoryPath(0), 400, master, { ...converted, pin: '' });
+  await request(memoryPath(0), 200, master, converted);
+  await request(secondSongOpen, 404, master, { run, version: 2 });
+  assert.equal((await card(cookies[0])).entries.find((entry: Entry) => entry.id === otherSong).body, undefined);
+  const convertedOpen = player + '/memories/' + otherSong + '/open';
+  for (let attempt = 0; attempt < 5; attempt++) await request(convertedOpen, 422, cookies[0], { run, pin: '1111' });
+  await request(convertedOpen, 429, cookies[0], { run, pin: '0000' });
+  await request(memoryPath(0), 200, master, { ...converted, version: 3, pin: '2222' });
+  const convertedOpened = await (await request(convertedOpen, 200, cookies[0], { run, pin: '2222' })).json();
+  await request(memoryPath(0), 200, master, { ...converted, version: 4, itemNumber: '6', pin: '', body: 'Правка предмета' });
+  assert.equal((await draft()).memories.find((entry: Entry) => entry.id === otherSong).openedAt, convertedOpened.openedAt);
+  assert.equal((await card(cookies[0])).entries.find((entry: Entry) => entry.id === otherSong).body, 'Правка предмета');
+  await request(memoryPath(0), 200, master, { ...converted, version: 5, kind: 'free', pin: '' });
+  assert.equal((await card(cookies[0])).entries.find((entry: Entry) => entry.id === otherSong).body, base.body);
+  await request(memoryPath(0), 200, master, { ...converted, version: 6 });
+  assert.equal((await card(cookies[0])).entries.find((entry: Entry) => entry.id === otherSong).body, undefined);
+
+  const sceneSnapshot = active.scenes.find((entry: Entry) => entry.id === scene);
+  const firstMember = active.members.find((entry: Member) => entry.sceneId === scene && entry.characterId === people[0]);
+  const fragmentPath = admin + '/characters/' + people[0] + '/entries/scene/' + scene;
+  const fragment = { run, sceneVersion: sceneSnapshot.version, version: firstMember.version, hint: 'Новая подсказка', body: 'Новый фрагмент' };
+  const fragmentSaved = await (await request(fragmentPath, 200, master, fragment)).json();
+  assert.deepEqual(await (await request(fragmentPath, 200, master, fragment)).json(), fragmentSaved);
+  const changed = { ...sceneData, version: sceneSnapshot.version, name: 'Новый зал', members: [
+    { characterId: people[0], hint: fragment.hint, body: fragment.body },
+    { characterId: late.id, hint: '', body: 'Фрагмент нового игрока' }
+  ] };
+  await request(admin + '/scenes', 409, master, changed);
+  await request(admin + '/scenes', 401, cookies[0], { ...changed, version: changed.version + 1 });
+  await request(admin + '/scenes', 200, master, { ...changed, version: changed.version + 1 }, { ['image-' + late.id]: png });
+  const updatedScene = await draft();
+  assert.equal(updatedScene.scenes.find((entry: Entry) => entry.id === scene).openedAt, sceneSnapshot.openedAt);
+  assert.ok(updatedScene.members.find((entry: Member) => entry.sceneId === scene && entry.characterId === people[0]).version > firstMember.version);
+  await request(fragmentPath, 409, master, { ...fragment, body: 'Запоздавший фрагмент' });
+  assert.equal((await card(cookies[0])).entries.find((entry: Entry) => entry.id === scene).body, fragment.body);
+  assert.equal((await card(cookies[1])).entries.find((entry: Entry) => entry.id === scene), undefined);
+  const lateFragment = (await card(lateCookie)).entries.find((entry: Entry) => entry.id === scene);
+  assert.equal(lateFragment.name, changed.name);
+  assert.equal(lateFragment.body, changed.members[1].body);
+  await getImage(lateFragment.image, 200, lateCookie);
+  await getImage(lateFragment.image, 404, cookies[0]);
+  await getImage(images[1], 404, cookies[1]);
+  assert.ok(!readdirSync(process.env.MEDIA_DIR!).includes(images[1]));
+  assert.equal(updatedScene.startedAt, active.startedAt);
+  assert.equal(updatedScene.run, run);
+
   const nextRun = run + 1;
   const reset = admin + '/reset';
   const start = admin + '/start';
@@ -163,8 +279,14 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   });
   assert.deepEqual(await card(cookies[0]), { status: 'waiting' });
   assert.deepEqual(await card(await login(1)), { status: 'waiting' });
+  assert.deepEqual(await card(lateCookie), { status: 'waiting' });
   await request(player + '/images/' + row(free).imageFile, 404, cookies[0]);
   await request(player + '/images/' + images[0], 404, cookies[0]);
+  await getImage(editedSong.imageFile, 404);
+  await getImage(lateFragment.image, 404, lateCookie);
+  await request(admin + '/characters', 409, master, { ...renamed, version: 4 });
+  await request(memoryPath(0), 409, master, { ...first, version: winner.version });
+  await request(admin + '/scenes', 409, master, { ...changed, version: sceneSnapshot.version + 2 });
   await request(admin + '/music.zip', 200, master);
 
   await request(start, 409, master, { run });
@@ -172,7 +294,7 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   assert.notEqual(newStart.startedAt, beforeReset.startedAt);
   await request(openScene, 409, master, { run, version: 5 });
   await request(closeScene, 409, master, { run, version: 5 });
-  await request(openMusic, 409, master, { run });
+  await request(openMusic, 409, master, { run, version: winner.version });
   await request(openItem, 400, cookies[0], { pin: '2468' });
   await request(openItem, 409, cookies[0], { run, pin: '2468' });
   await request(editItem, 409, master, { ...edit, version: 2, body: 'Запоздавшая правка' });
@@ -180,7 +302,8 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   assert.equal(newCard.run, nextRun);
   assert.deepEqual(newCard.entries.filter((entry: { body?: string }) => entry.body !== undefined)
     .map((entry: Entry) => entry.id), [free]);
-  await request(player + '/images/' + row(first.id).imageFile, 404, cookies[0]);
+  await request(player + '/images/' + editedSong.imageFile, 404, cookies[0]);
+  assert.equal((await card(lateCookie)).entries.find((entry: Entry) => entry.id === lateFree.id).body, base.body);
   const itemOpened = await (await request(openItem, 200, cookies[0], { run: nextRun, pin: '2468' })).json();
   assert.equal(itemOpened.body, edit.body);
   await request(reset, 200, master, { run });

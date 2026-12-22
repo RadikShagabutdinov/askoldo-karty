@@ -1,6 +1,6 @@
 import { LogOut } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
-import { Button } from '../shared/ui';
+import { Button } from '@/shared/ui';
 
 export function GameExit({ logout, leaving }: { logout: () => void; leaving?: boolean }) {
   return <Button className="game-exit" variant="ghost" disabled={leaving} onClick={logout}>

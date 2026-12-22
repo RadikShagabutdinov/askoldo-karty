@@ -1,4 +1,4 @@
-import { ApiError, invalid } from '../../shared/http';
+import { ApiError, invalid } from './index';
 
 export function readRun(value: unknown) {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 2147483647) {

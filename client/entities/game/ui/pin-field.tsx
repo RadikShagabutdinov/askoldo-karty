@@ -1,4 +1,4 @@
-import { Field, type FieldProps } from '../../../shared/ui';
+import { Field, type FieldProps } from '@/shared/ui';
 
 type PinFieldProps = Omit<FieldProps, 'label' | 'name' | 'type' | 'inputMode' | 'pattern' | 'maxLength'>;
 

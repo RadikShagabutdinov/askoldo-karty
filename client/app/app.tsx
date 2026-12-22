@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { useScreenMotion } from '../shared/lib';
+import { useScreenMotion } from '@/shared/lib';
 import { AccessShell } from './access-shell';
 import { MasterApp } from './master-app';
 import { PlayerApp } from './player-app';

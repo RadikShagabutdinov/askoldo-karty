@@ -1,7 +1,7 @@
 import { asc, eq, sql } from 'drizzle-orm';
-import { characters, db, parties } from '../../shared/db';
-import { requireRun } from './party-run';
-import { lockParty } from '../party-preparation';
+import { characters, db, parties } from '@server/shared/db';
+import { requireRun } from '@server/shared/http/party-run';
+import { lockParty } from '@server/modules/party-preparation';
 
 export function startParty(partyId: string, run: number) {
   return db.transaction(async tx => {

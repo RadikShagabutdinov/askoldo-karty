@@ -1,5 +1,5 @@
 import type { FormEventHandler } from 'react';
-import { Button, PasswordField } from '../../../shared/ui';
+import { Button, PasswordField } from '@/shared/ui';
 
 export function MasterLoginPage({ code, changeCode, fieldError, busy, login }: {
   code: string; changeCode: (value: string) => void; fieldError: string; busy: boolean; login: FormEventHandler;

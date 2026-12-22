@@ -4,7 +4,7 @@
     "strict": true, "noEmit": true, "skipLibCheck": true,
     "jsx": "react-jsx", "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
-    "paths": { "@/*": ["./client/*"] }
+    "paths": { "@/*": ["./client/*"], "@server/*": ["./server/*"] }
   },
   "include": ["server", "client", "drizzle.config.ts", "vite.config.ts"]
 }

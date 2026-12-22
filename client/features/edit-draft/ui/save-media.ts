@@ -1,4 +1,4 @@
-import { masterRequest } from '../../../entities/game';
+import { masterRequest } from '@/entities/game';
 
 export function saveMedia(url: string, record: object, data: FormData) {
   const upload = new FormData();

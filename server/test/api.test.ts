@@ -12,9 +12,9 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
   t.after(async () => {
     try { await closeConnection?.(); } finally { stopDatabase(); }
   });
-  const { db, connection } = await import('../shared/db');
+  const { db, connection } = await import('@server/shared/db');
   closeConnection = () => connection.end({ timeout: 5 });
-  const { createApp } = await import('../app');
+  const { createApp } = await import('@server/app');
   await migrate(db, { migrationsFolder: './drizzle' });
   const app = createApp();
 
@@ -115,7 +115,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal(tooLarge.status, 413);
     assert.deepEqual(await tooLarge.json(), { error: 'Слишком большой объём текста для одного сохранения.' });
     assert.deepEqual((await request(draft + '/start', 409, { run: 1 }, masterCookie)).json, { error: 'Добавьте хотя бы одного персонажа.' });
-    const baseCharacter = { id: person, version: 0, number: '0007', trait1: 'Внимательность', trait2: '', code: playerCode };
+    const baseCharacter = { id: person, run: 1, version: 0, number: '0007', trait1: 'Внимательность', trait2: '', code: playerCode };
     for (const code of invalidPlayerCodes) {
       await request(draft + '/characters', 400, { ...baseCharacter, code }, masterCookie);
     }
@@ -134,9 +134,9 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual((await request(draft + '/characters/' + person + '/code', 200, undefined, masterCookie)).json, { code: playerCode });
     await request(draft + '/characters/' + other + '/code', 404, undefined, masterCookie);
     const memories = draft + '/characters/' + person + '/memories';
-    await request(memories, 200, { id: free, version: 0, kind: 'free', name: 'Мелодия', hint: '', body: 'Свободный текст', pin: '' }, masterCookie);
-    await request(memories, 200, { id: item, version: 0, kind: 'item', name: 'Ключ', hint: 'На столе', body: 'Личный предмет', itemNumber: '9', pin }, masterCookie);
-    await request(draft + '/scenes', 200, { id: scene, version: 0, name: 'У окна',
+    await request(memories, 200, { id: free, run: 1, version: 0, kind: 'free', name: 'Мелодия', hint: '', body: 'Свободный текст', pin: '' }, masterCookie);
+    await request(memories, 200, { id: item, run: 1, version: 0, kind: 'item', name: 'Ключ', hint: 'На столе', body: 'Личный предмет', itemNumber: '9', pin }, masterCookie);
+    await request(draft + '/scenes', 200, { id: scene, run: 1, version: 0, name: 'У окна',
       members: [
         { characterId: person, hint: closedSceneEntry.hint, body: 'Личный фрагмент' },
         { characterId: secondMember, hint: secondSceneEntry.hint, body: 'Второй личный фрагмент' }
@@ -184,7 +184,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual(starts[1].json, starts[0].json);
     assert.deepEqual(starts[2].json, starts[0].json);
     assert.deepEqual((await request(draft + '/start', 200, { run: 1 }, masterCookie)).json, starts[0].json);
-    await request(draft + '/characters', 409, { id: person, version: 2, number: '7', trait1: '', trait2: '', code: '' }, masterCookie);
+    await request(draft + '/characters', 409, { id: person, run: 1, version: 1, number: '7', trait1: '', trait2: '', code: '' }, masterCookie);
     const entry = draft + '/characters/' + person + '/entries/memory/' + item;
     const edit = { run: 1, version: 1, hint: 'Под столом', body: 'Новый личный текст' };
     assert.deepEqual((await request(entry, 200, edit, masterCookie)).json, { version: 2 });

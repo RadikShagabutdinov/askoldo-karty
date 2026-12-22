@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CirclePlay, Clock3, FilePenLine } from 'lucide-react';
 import { Tabs } from 'radix-ui';
-import { masterPartyApi, masterRequest, type Draft } from '../entities/game';
-import { networkError, useMasterSession } from '../features/master-session';
-import { MasterLoginPage } from '../pages/master-login';
-import { useRefresh, useScreenMotion, useTabSwipe } from '../shared/lib';
-import { go, partyPath } from '../shared/navigation';
-import { Back, Button, ConnectionMessage, Message } from '../shared/ui';
+import { masterPartyApi, masterRequest, type Draft } from '@/entities/game';
+import { networkError, useMasterSession } from '@/features/master-session';
+import { MasterLoginPage } from '@/pages/master-login';
+import { useRefresh, useScreenMotion, useTabSwipe } from '@/shared/lib';
+import { go, partyPath } from '@/shared/navigation';
+import { Back, Button, ConnectionMessage, Message } from '@/shared/ui';
 import { GameExit } from './game-shell';
 import { MasterParty, partyScreenSegments } from './master-party';
 import { PartyControls } from './party-controls';

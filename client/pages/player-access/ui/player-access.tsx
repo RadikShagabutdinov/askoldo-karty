@@ -1,15 +1,18 @@
-import { useRef, useState } from 'react';
-import { loadLoginNumbers, loginPlayer } from '../../../entities/game';
-import { useRefresh, useScreenMotion } from '../../../shared/lib';
-import { Button, ConnectionMessage } from '../../../shared/ui';
+import { useEffect, useRef, useState } from 'react';
+import { loadLoginNumbers, loginPlayer } from '@/entities/game';
+import { useRefresh, useScreenMotion } from '@/shared/lib';
+import { Button, ConnectionMessage } from '@/shared/ui';
 import { PlayerPinPad } from './player-pin-pad';
 
 export function PlayerLoginPage({ refresh }: { refresh: () => Promise<void> }) {
-  const { value: numbers, error, refresh: reloadNumbers } = useRefresh(loadLoginNumbers, false);
+  const { value: numbers, error, refresh: reloadNumbers } = useRefresh(loadLoginNumbers, true);
   const [selected, setSelected] = useState<string | null>(null);
   const [returnFocus, setReturnFocus] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   useScreenMotion(panel, selected ?? 'picker');
+  useEffect(() => {
+    if (numbers && selected !== null && !numbers.includes(selected)) setSelected(null);
+  }, [numbers, selected]);
 
   if (selected !== null) return <div ref={panel} className="game-panel game-panel-compact glass-surface player-pin-panel">
     <h1>Персонаж № {selected}</h1>

@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
-import { createApp } from './app';
-import { connection } from './shared/db';
+import { createApp } from '@server/app';
+import { connection } from '@server/shared/db';
 
 const app = createApp();
 

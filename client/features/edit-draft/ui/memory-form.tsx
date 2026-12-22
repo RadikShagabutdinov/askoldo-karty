@@ -1,52 +1,56 @@
 import { useState } from 'react';
-import { masterPartyApi, PinField, type Character, type Memory } from '../../../entities/game';
-import { go, partyPath } from '../../../shared/navigation';
-import { Area, Back, Field, NativeSelectOption, SelectField, SubmitForm } from '../../../shared/ui';
+import { Availability, masterPartyApi, PinField, type Character, type Memory } from '@/entities/game';
+import { go, partyPath } from '@/shared/navigation';
+import { Area, Back, Field, Message, NativeSelectOption, SelectField, SubmitForm } from '@/shared/ui';
 import { ImageField } from './image-field';
 import { saveMedia } from './save-media';
 
-export function MemoryForm({ person, memory, slot, refresh }: {
-  person: Character; memory?: Memory; slot?: 1 | 2; refresh: () => Promise<void>;
+export function MemoryForm({ person, memory, slot, run, started, refresh }: {
+  person: Character; memory?: Memory; slot?: 1 | 2; run: number; started: boolean; refresh: () => Promise<void>;
 }) {
-  const [id] = useState(() => memory?.id ?? crypto.randomUUID());
-  const [kind, setKind] = useState(memory?.kind ?? (slot ? 'music' : 'free'));
+  const [original] = useState(memory);
+  const [id] = useState(() => original?.id ?? crypto.randomUUID());
+  const [kind, setKind] = useState(original?.kind ?? (slot ? 'music' : 'free'));
   const path = partyPath + (slot ? '/music' : '/characters/' + person.id);
   return <>
     <Back path={path}>{slot ? 'К музыке партии' : 'К персонажу № ' + person.number}</Back>
-    <h1>{memory ? 'Правка воспоминания' : 'Новое воспоминание'}</h1>
+    <h1>{original ? 'Правка воспоминания' : 'Новое воспоминание'}</h1>
+    {started && memory && <p className="subtitle"><Availability available={memory.kind === 'free' || Boolean(memory.openedAt)} /></p>}
+    {(original?.id !== memory?.id || original?.version !== memory?.version) && <Message role="status">Воспоминание уже изменилось. Откройте его заново, чтобы увидеть сохранённый вариант.</Message>}
     {slot && <p className="subtitle">№ {person.number} · {slot === 1 ? person.trait1 : person.trait2}</p>}
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить воспоминание" save={async data => {
       await saveMedia(masterPartyApi + '/characters/' + person.id + '/memories', {
-        id, version: memory?.version ?? 0, kind, name: data.get('name'), hint: data.get('hint'), body: data.get('body'),
+        id, run, version: original?.version ?? 0, kind, name: data.get('name'), hint: data.get('hint'), body: data.get('body'),
         itemNumber: data.get('itemNumber'), pin: data.get('pin') ?? '', trackUrl: data.get('trackUrl') ?? '',
         traitSlot: slot ?? Number(data.get('traitSlot')), removeImage: data.has('remove-image')
       }, data);
       await refresh();
       go(path);
     }}>
-      <Field label={kind === 'music' ? 'Название трека' : 'Название'} name="name" defaultValue={memory?.name} required maxLength={256} />
+      <Field label={kind === 'music' ? 'Название трека' : 'Название'} name="name" defaultValue={original?.name} required maxLength={256} />
       {!slot && <SelectField label="Способ открытия" value={kind} onChange={e => setKind(e.target.value as Memory['kind'])}>
         <NativeSelectOption value="free">Свободное</NativeSelectOption>
         <NativeSelectOption value="item">Предметное</NativeSelectOption>
         <NativeSelectOption value="music">Музыкальное</NativeSelectOption>
       </SelectField>}
+      {started && original?.openedAt && original.kind !== kind && <small>При смене способа открытия прежнее открытие будет сброшено.</small>}
       {kind === 'music' && <>
-        {!slot && <SelectField label="Черта персонажа" name="traitSlot" defaultValue={memory?.traitSlot ?? 1}>
+        {!slot && <SelectField label="Черта персонажа" name="traitSlot" defaultValue={original?.traitSlot ?? 1}>
           <NativeSelectOption value="1">{person.trait1 || 'Первая черта'}</NativeSelectOption>
           <NativeSelectOption value="2">{person.trait2 || 'Вторая черта'}</NativeSelectOption>
         </SelectField>}
-        <Field label="Ссылка на песню" type="url" name="trackUrl" defaultValue={memory?.trackUrl ?? ''} maxLength={2048} />
-        <Field label={memory?.audioFile ? 'Заменить аудиофайл' : 'Аудиофайл для подборки'} type="file" name="audio" accept=".mp3,.m4a,.aac,.wav" />
+        <Field label="Ссылка на песню" type="url" name="trackUrl" defaultValue={original?.trackUrl ?? ''} maxLength={2048} />
+        <Field label={original?.audioFile ? 'Заменить аудиофайл' : 'Аудиофайл для подборки'} type="file" name="audio" accept=".mp3,.m4a,.aac,.wav" />
         <small>MP3, M4A, AAC или WAV, до 40 МиБ. Можно сохранить ссылку и добавить файл позже.</small>
       </>}
       {kind === 'item' && <>
-        <Field label="Номер предмета" name="itemNumber" defaultValue={memory?.itemNumber ?? ''} required pattern="[0-9]+" inputMode="numeric" maxLength={32} />
-        <PinField autoComplete="new-password" required={memory?.kind !== 'item'} />
-        {memory?.kind === 'item' && <small>Оставьте PIN пустым, чтобы сохранить прежний.</small>}
+        <Field label="Номер предмета" name="itemNumber" defaultValue={original?.itemNumber ?? ''} required pattern="[0-9]+" inputMode="numeric" maxLength={32} />
+        <PinField autoComplete="new-password" required={original?.kind !== 'item'} />
+        {original?.kind === 'item' && <small>Оставьте PIN пустым, чтобы сохранить прежний.</small>}
       </>}
-      <Area label="Подсказка" name="hint" defaultValue={memory?.hint} />
-      <Area label="Личный текст" name="body" defaultValue={memory?.body} />
-      <ImageField saved={memory?.imageFile} />
+      <Area label="Подсказка" name="hint" defaultValue={original?.hint} />
+      <Area label="Личный текст" name="body" defaultValue={original?.body} />
+      <ImageField saved={original?.imageFile} />
     </SubmitForm>
   </>;
 }

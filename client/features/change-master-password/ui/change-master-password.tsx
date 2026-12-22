@@ -1,9 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { masterSessionEnded } from '../../../entities/game';
-import { requestHttp } from '../../../shared/api';
+import { masterSessionEnded } from '@/entities/game';
+import { requestHttp } from '@/shared/api';
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, Button, Message, PasswordField
-} from '../../../shared/ui';
+} from '@/shared/ui';
 
 type PasswordError = { field?: 'currentCode' | 'newCode' | 'confirmation'; message: string };
 

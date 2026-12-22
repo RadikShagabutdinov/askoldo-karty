@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Delete } from 'lucide-react';
-import { Button, Message } from '../../../shared/ui';
+import { Button, Message } from '@/shared/ui';
 
 const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 

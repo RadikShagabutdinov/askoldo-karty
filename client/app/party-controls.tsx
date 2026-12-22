@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Ellipsis } from 'lucide-react';
 import { Popover } from 'radix-ui';
-import { ChangeMasterPassword } from '../features/change-master-password';
-import { ResetParty } from '../features/reset-party';
-import { useStartParty } from '../features/start-party';
-import { Button, Message } from '../shared/ui';
+import { ChangeMasterPassword } from '@/features/change-master-password';
+import { ResetParty } from '@/features/reset-party';
+import { useStartParty } from '@/features/start-party';
+import { Button, Message } from '@/shared/ui';
 
 export function PartyControls({ run, started, screen, refresh, trigger, onPasswordChanged }: {
   run: number;

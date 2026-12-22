@@ -2,11 +2,11 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
-import { masterAuthRoutes, playerAuthRoutes, requireMaster } from '../modules/auth';
-import { masterGameplayRoutes, playerGameplayRoutes } from '../modules/gameplay';
-import { partyPreparationRoutes } from '../modules/party-preparation';
-import { ApiError } from '../shared/http';
-import { activePartyId, withParty, type PartyContext } from '../shared/http/party-context';
+import { masterAuthRoutes, playerAuthRoutes, requireMaster } from '@server/modules/auth';
+import { masterGameplayRoutes, playerGameplayRoutes } from '@server/modules/gameplay';
+import { partyPreparationRoutes } from '@server/modules/party-preparation';
+import { ApiError } from '@server/shared/http';
+import { activePartyId, withParty, type PartyContext } from '@server/shared/http/party-context';
 
 export function createApp() {
   const app = new Hono<PartyContext>();

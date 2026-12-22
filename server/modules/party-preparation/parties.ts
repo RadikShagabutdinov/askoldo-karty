@@ -1,5 +1,5 @@
 import { asc, eq, getTableColumns, sql } from 'drizzle-orm';
-import { characters, db, memories, parties, sceneMembers, scenes } from '../../shared/db';
+import { characters, db, memories, parties, sceneMembers, scenes } from '@server/shared/db';
 import { missing } from './party-records';
 
 const { codeHash, codeBox, partyId: characterParty, ...characterFields } = getTableColumns(characters);

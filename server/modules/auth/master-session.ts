@@ -1,7 +1,7 @@
 import { and, eq, gt, lte, ne, sql } from 'drizzle-orm';
-import { hashCode, verifyCode } from '../../shared/codes';
-import { db, master, sessions } from '../../shared/db';
-import { ApiError } from '../../shared/http';
+import { hashCode, verifyCode } from '@server/shared/codes';
+import { db, master, sessions } from '@server/shared/db';
+import { ApiError } from '@server/shared/http';
 import { createToken, isSessionToken, sessionSeconds, tokenHash } from './session';
 
 export function isValidMasterCode(code: unknown): code is string {

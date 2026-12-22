@@ -1,4 +1,4 @@
-import { requestHttp } from '../../../shared/api';
+import { requestHttp } from '@/shared/api';
 
 export const masterPartyApi = '/api/admin/party';
 export const masterSessionEnded = 'master-session-ended';

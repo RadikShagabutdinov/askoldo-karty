@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { masterPartyApi, type Draft } from '../../entities/game';
-import { OpenMemory } from '../../features/open-memory';
-import { partyPath } from '../../shared/navigation';
-import { ActionLink, Disclosure, Field, ListItem } from '../../shared/ui';
+import { masterPartyApi, type Draft } from '@/entities/game';
+import { OpenMemory } from '@/features/open-memory';
+import { partyPath } from '@/shared/navigation';
+import { ActionLink, Disclosure, Field, ListItem } from '@/shared/ui';
 
 export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
   const [query, setQuery] = useState('');
@@ -32,10 +32,12 @@ export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Pr
           {song && <small>{song.audioFile ? 'Файл готов' : 'Есть ссылка'}</small>}
           {song?.trackUrl && <ActionLink target="_blank" rel="noreferrer" href={song.trackUrl}>Открыть трек</ActionLink>}
         </div>
-        {!draft.startedAt ? <ActionLink href={'#' + base + '/music/' + person.id + '/' + slot}>
-          {song ? 'Изменить' : 'Добавить песню'}</ActionLink>
-          : song && (song.openedAt ? <small role="status">Воспоминание открыто</small> :
-            <OpenMemory run={draft.run} id={song.id} refresh={refresh} />)}
+        <div className="music-actions">
+          <ActionLink href={'#' + base + '/music/' + person.id + '/' + slot}>
+            {song ? 'Изменить' : 'Добавить песню'}</ActionLink>
+          {draft.startedAt && song && (song.openedAt ? <small role="status">Воспоминание открыто</small> :
+            <OpenMemory key={song.id} run={draft.run} id={song.id} version={song.version} refresh={refresh} />)}
+        </div>
       </ListItem>)}</div>
       {!visible.length && <p>Совпадений нет.</p>}
     </section> : <p>Добавьте персонажа, чтобы подготовить его песни.</p>}

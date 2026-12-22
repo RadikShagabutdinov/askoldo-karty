@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Draft } from '../../entities/game';
-import { partyPath } from '../../shared/navigation';
-import { ActionLink, Field, Row } from '../../shared/ui';
+import type { Draft } from '@/entities/game';
+import { partyPath } from '@/shared/navigation';
+import { ActionLink, Field, Row } from '@/shared/ui';
 
 export function PartyPlayers({ draft }: { draft: Draft }) {
   const [filter, setFilter] = useState('');
@@ -10,7 +10,7 @@ export function PartyPlayers({ draft }: { draft: Draft }) {
   const path = partyPath + '/characters';
 
   return <>
-    {!draft.startedAt && <ActionLink href={'#' + path + '/new'}>Добавить персонажа</ActionLink>}
+    <ActionLink href={'#' + path + '/new'}>Добавить персонажа</ActionLink>
     {draft.people.length > 0
       ? <Field label="Найти по номеру" type="search" inputMode="numeric" value={filter} onChange={e => setFilter(e.target.value)} />
       : <p>В партии пока нет игроков.</p>}

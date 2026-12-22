@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { ApiError } from '../http';
+import { ApiError } from '@server/shared/http';
 
 export function isValidPlayerCode(code: unknown): code is string {
   return typeof code === 'string' && /^[0-9]{4}$/.test(code);

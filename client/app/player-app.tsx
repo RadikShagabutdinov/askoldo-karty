@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { entryKey, loadPlayerCard, logoutPlayer } from '../entities/game';
-import { PlayerLoginPage, PlayerWaitingPage } from '../pages/player-access';
-import { PlayerCardPage } from '../pages/player-card';
-import { PlayerMemoryPage } from '../pages/player-memory';
-import { useRefresh, useScreenMotion } from '../shared/lib';
-import { Back, ConnectionMessage } from '../shared/ui';
+import { entryKey, loadPlayerCard, logoutPlayer } from '@/entities/game';
+import { PlayerLoginPage, PlayerWaitingPage } from '@/pages/player-access';
+import { PlayerCardPage } from '@/pages/player-card';
+import { PlayerMemoryPage } from '@/pages/player-memory';
+import { useRefresh, useScreenMotion } from '@/shared/lib';
+import { Back, ConnectionMessage } from '@/shared/ui';
 import { GameShell } from './game-shell';
 
 export function PlayerApp({ hash, resetRoute, renderAccess }: {
@@ -30,9 +30,16 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
     }
   }
 
-  const entry = card?.status === 'started' && card.entries.find(item => '#entry/' + entryKey(item) === hash);
+  const entry = card?.status === 'started' && (card.entries.find(item => '#entry/' + entryKey(item) === hash) ??
+    card.entries.find(item => item.kind !== 'scene' && /^#entry\/(?:free|item|music)\//.test(hash) &&
+      hash.split('/')[2] === item.id));
   const activeEntry = entry ? entryKey(entry) : null;
   const started = card?.status === 'started';
+  useEffect(() => {
+    if (!started || !hash.startsWith('#entry/') || location.hash !== hash) return;
+    const target = activeEntry ? '#entry/' + activeEntry : '#map';
+    if (hash !== target) location.replace(target);
+  }, [activeEntry, hash, started]);
   useScreenMotion(panel, started ? activeEntry ?? 'map' : null, entry ? 'memory' : 'return');
   useEffect(() => {
     if (activeEntry) document.getElementById('memory-title')?.focus({ preventScroll: true });

@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { form, invalid, object } from '../../shared/http';
+import { form, invalid, object } from '@server/shared/http';
 
 export async function mediaForm(c: Context) {
   const files = new Map<string, File>();

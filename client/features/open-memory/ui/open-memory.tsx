@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { masterPartyApi, masterRequest } from '../../../entities/game';
-import { Button, Message } from '../../../shared/ui';
+import { masterPartyApi, masterRequest } from '@/entities/game';
+import { Button, Message } from '@/shared/ui';
 
-export function OpenMemory({ run, id, refresh }: {
-  run: number; id: string; refresh: () => Promise<void>;
+export function OpenMemory({ run, id, version, refresh }: {
+  run: number; id: string; version: number; refresh: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -12,10 +12,12 @@ export function OpenMemory({ run, id, refresh }: {
     setBusy(true);
     setError('');
     try {
-      await masterRequest(masterPartyApi + '/music/' + id + '/open', { run });
+      await masterRequest(masterPartyApi + '/music/' + id + '/open', { run, version });
       await refresh();
     } catch (reason) {
-      setError((reason as Error).message);
+      const failure = reason as Error & { status?: number };
+      if (failure.status === 409 || failure.status === 404) await refresh();
+      setError(failure.message);
     } finally {
       setBusy(false);
     }

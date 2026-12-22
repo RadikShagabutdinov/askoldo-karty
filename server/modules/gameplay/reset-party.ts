@@ -1,8 +1,8 @@
 import { eq, inArray } from 'drizzle-orm';
-import { characters, db, memories, parties, scenes } from '../../shared/db';
-import { ApiError } from '../../shared/http';
-import { lockParty } from '../party-preparation';
-import { requireRun } from './party-run';
+import { characters, db, memories, parties, scenes } from '@server/shared/db';
+import { ApiError } from '@server/shared/http';
+import { lockParty } from '@server/modules/party-preparation';
+import { requireRun } from '@server/shared/http/party-run';
 
 export function resetParty(partyId: string, run: number) {
   return db.transaction(async tx => {

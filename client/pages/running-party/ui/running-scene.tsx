@@ -1,8 +1,8 @@
-import { characterEntries, type Draft, type Scene } from '../../../entities/game';
-import { MemoryEditor } from '../../../features/edit-live-memory';
-import { SceneOpening } from '../../../features/scene-opening';
-import { partyPath } from '../../../shared/navigation';
-import { Back, Row } from '../../../shared/ui';
+import { characterEntries, type Draft, type Scene } from '@/entities/game';
+import { MemoryEditor } from '@/features/edit-live-memory';
+import { SceneOpening } from '@/features/scene-opening';
+import { partyPath } from '@/shared/navigation';
+import { ActionLink, Back, Row } from '@/shared/ui';
 
 export function RunningScene({ draft, scene, participantId, refresh }: {
   draft: Draft; scene: Scene; participantId?: string; refresh: () => Promise<void>;
@@ -16,7 +16,7 @@ export function RunningScene({ draft, scene, participantId, refresh }: {
       .find(item => item.source === 'scene' && item.id === scene.id);
     if (!person || !entry) return <><Back path={path}>К сцене</Back><h1>Участник не найден</h1></>;
     return <MemoryEditor run={draft.run} entry={entry} characterId={person.id} refresh={refresh}
-      scene={{ path, participantNumber: person.number }} />;
+      sceneVersion={scene.version} scene={{ path, participantNumber: person.number }} />;
   }
 
   const memberIds = new Set(draft.members.filter(member => member.sceneId === scene.id).map(member => member.characterId));
@@ -26,7 +26,10 @@ export function RunningScene({ draft, scene, participantId, refresh }: {
     <Back path={scenesPath}>К сценам</Back>
     <h1>{scene.name}</h1>
     <p className="subtitle scene-status" role="status">{scene.openedAt ? 'Открыта' : 'Закрыта'}</p>
-    <SceneOpening scene={scene} run={draft.run} refresh={refresh} />
+    <div className="section-head">
+      <SceneOpening scene={scene} run={draft.run} refresh={refresh} />
+      <ActionLink href={'#' + path + '/edit'}>Изменить сцену</ActionLink>
+    </div>
     <section>
       <h2>Участники</h2>
       {people.length ? <div className="rows">{people.map(person => <Row key={person.id} title={'№ ' + person.number}

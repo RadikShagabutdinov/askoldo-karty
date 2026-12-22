@@ -1,24 +1,24 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { ApiError, field, form, invalid, uuid, uuidPattern } from '../../shared/http';
-import type { PartyContext } from '../../shared/http/party-context';
-import { db } from '../../shared/db';
-import { readImage } from '../../shared/media/read-image';
-import { playerCharacterQuery, readPlayerToken } from '../auth';
-import { missing } from '../party-preparation';
+import { ApiError, field, form, invalid, readVersion, uuid, uuidPattern } from '@server/shared/http';
+import type { PartyContext } from '@server/shared/http/party-context';
+import { readRun } from '@server/shared/http/party-run';
+import { db } from '@server/shared/db';
+import { readImage } from '@server/shared/media/read-image';
+import { playerCharacterQuery, readPlayerToken } from '@server/modules/auth';
+import { lockParty, missing } from '@server/modules/party-preparation';
 import { editEntry } from './edit-entry';
 import { openItem } from './open-item';
 import { openMusic } from './open-music';
-import { readSceneVersion, setSceneOpen } from './set-scene-open';
 import { readCard } from './read-card';
-import { readRun } from './party-run';
 import { resetParty } from './reset-party';
+import { setSceneOpen } from './set-scene-open';
 import { startParty } from './start-party';
 
 export const masterGameplayRoutes = new Hono<PartyContext>()
   .post('/music/:entry/open', async c => {
-    const run = readRun((await form(c)).run);
-    return c.json(await openMusic(c.get('partyId'), uuid(c.req.param('entry')), run));
+    const { run, version } = await form(c);
+    return c.json(await openMusic(c.get('partyId'), uuid(c.req.param('entry')), readRun(run), readVersion(version)));
   })
   .post('/start', async c => {
     const result = await startParty(c.get('partyId'), readRun((await form(c)).run));
@@ -30,11 +30,11 @@ export const masterGameplayRoutes = new Hono<PartyContext>()
   })
   .post('/scenes/:scene/open', async c => {
     const { run, version } = await form(c);
-    return c.json(await setSceneOpen(c.get('partyId'), uuid(c.req.param('scene')), readRun(run), readSceneVersion(version), true));
+    return c.json(await setSceneOpen(c.get('partyId'), uuid(c.req.param('scene')), readRun(run), readVersion(version), true));
   })
   .post('/scenes/:scene/close', async c => {
     const { run, version } = await form(c);
-    return c.json(await setSceneOpen(c.get('partyId'), uuid(c.req.param('scene')), readRun(run), readSceneVersion(version), false));
+    return c.json(await setSceneOpen(c.get('partyId'), uuid(c.req.param('scene')), readRun(run), readVersion(version), false));
   })
   .post('/characters/:character/entries/:kind/:entry', async c => {
     const partyId = c.get('partyId');
@@ -43,13 +43,13 @@ export const masterGameplayRoutes = new Hono<PartyContext>()
     const kind = c.req.param('kind');
     if (kind !== 'memory' && kind !== 'scene') missing();
     const body = await form(c);
-    if (Object.keys(body).some(key => !['run', 'version', 'hint', 'body'].includes(key))) {
-      invalid('После старта можно изменить подсказку и личный текст.');
+    if (Object.keys(body).some(key => !['run', 'version', 'sceneVersion', 'hint', 'body'].includes(key))) {
+      invalid('Этот редактор сохраняет подсказку и личный текст.');
     }
-    const version = body.version;
-    if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) invalid('Некорректная версия записи.');
+    const version = readVersion(body.version);
     const values = { hint: field(body.hint, 'Подсказка'), body: field(body.body, 'Личный текст') };
-    return c.json(await editEntry(partyId, characterId, entryId, { kind, version, run: readRun(body.run), ...values }));
+    const sceneVersion = kind === 'scene' ? readVersion(body.sceneVersion) : undefined;
+    return c.json(await editEntry(partyId, characterId, entryId, { kind, version, sceneVersion, run: readRun(body.run), ...values }));
   });
 
 export const playerGameplayRoutes = new Hono<PartyContext>()
@@ -58,11 +58,12 @@ export const playerGameplayRoutes = new Hono<PartyContext>()
     const token = readPlayerToken(c);
     if (!token) throw new ApiError(401, 'Войдите в партию.');
     return db.transaction(async tx => {
+      await lockParty(tx, party, 'share');
       const [person] = await playerCharacterQuery(tx, token, party);
       if (!person) throw new ApiError(401, 'Войдите в партию.');
       if (!person.startedAt) throw new ApiError(404, 'Изображение недоступно.');
       return readImage(tx, party, c.req.param('file'), person.id);
-    }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
+    });
   })
   .get('/card', async c => {
     const token = readPlayerToken(c);

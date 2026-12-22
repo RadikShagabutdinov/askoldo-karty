@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
-import { db, parties } from '../db';
+import { db, parties } from '@server/shared/db';
 
 export type PartyContext = { Variables: { partyId: string } };
 

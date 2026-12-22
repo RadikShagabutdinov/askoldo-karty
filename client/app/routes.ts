@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { partyPath } from '../shared/navigation';
+import { partyPath } from '@/shared/navigation';
 import { cabinetTabs, changeTabScreen, roles } from './tab-motion';
 
 export type Role = 'player' | 'master';

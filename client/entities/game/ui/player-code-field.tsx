@@ -1,4 +1,4 @@
-import { Field, type FieldProps } from '../../../shared/ui';
+import { Field, type FieldProps } from '@/shared/ui';
 
 type PlayerCodeFieldProps = Omit<FieldProps, 'name' | 'type' | 'inputMode' | 'pattern' | 'maxLength' |
   'onBeforeInput' | 'onInput' | 'onPaste'>;

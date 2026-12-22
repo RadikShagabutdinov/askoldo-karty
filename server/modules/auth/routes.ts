@@ -1,8 +1,8 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { isValidPlayerCode } from '../../shared/codes';
-import type { PartyContext } from '../../shared/http/party-context';
+import { isValidPlayerCode } from '@server/shared/codes';
+import type { PartyContext } from '@server/shared/http/party-context';
 import { changeMasterCode, hasMasterSession, isValidMasterCode, loginMaster, logoutMaster } from './master-session';
 import { listLoginNumbers, loginPlayer, logoutPlayer } from './player-session';
 import { isSessionToken, masterSessionName, playerSessionName, sessionOptions, sessionSeconds } from './session';

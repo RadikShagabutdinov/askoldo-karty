@@ -130,12 +130,13 @@ h2 small { font: normal 1rem/1.4 sans-serif; }
 .scene-status { margin-block: .625rem; }
 .music-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; }
 .music-details { min-width: 0; }
+.music-actions { display: grid; gap: .4rem; justify-items: start; min-width: 0; }
 .music-error { grid-column: 1 / -1; }
 @media (max-width: 360px) {
   .music-row { grid-template-columns: minmax(0, 1fr); justify-items: start; }
 }
 @media (max-width: 430px) {
-  .music-row:has(> button.game-button) { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .music-row:has(.music-actions > button.game-button) { grid-template-columns: minmax(0, 1fr); justify-items: start; }
 }
 .form-fields, .participants, .fragment { min-inline-size: 0; display: grid; gap: 1rem; margin: 0; padding: 0; border: 0; }
 .participants, .fragment { margin-top: 1rem; }

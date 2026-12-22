@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
-import { db, memories, sceneMembers, scenes } from '../../shared/db';
-import { memoryAvailable, sceneAvailable } from '../../shared/media/read-image';
-import { playerCharacterQuery } from '../auth';
+import { db, memories, sceneMembers, scenes } from '@server/shared/db';
+import { memoryAvailable, sceneAvailable } from '@server/shared/media/read-image';
+import { playerCharacterQuery } from '@server/modules/auth';
 
 export function readCard(partyId: string, token: string) {
   return db.transaction(async tx => {

@@ -1,19 +1,22 @@
 import { useState } from 'react';
-import { masterPartyApi, type Draft, type Scene } from '../../../entities/game';
-import { go, partyPath } from '../../../shared/navigation';
-import { Area, Back, CheckField, Field, SubmitForm } from '../../../shared/ui';
+import { masterPartyApi, type Draft, type Scene } from '@/entities/game';
+import { go, partyPath } from '@/shared/navigation';
+import { Area, Back, CheckField, Field, Message, SubmitForm } from '@/shared/ui';
 import { ImageField } from './image-field';
 import { saveMedia } from './save-media';
 
 export function SceneForm({ draft, scene, refresh }: { draft: Draft; scene?: Scene; refresh: () => Promise<void> }) {
-  const [id] = useState(() => scene?.id ?? crypto.randomUUID());
-  const original = draft.members.filter(m => m.sceneId === id);
+  const [originalScene] = useState(scene);
+  const [id] = useState(() => originalScene?.id ?? crypto.randomUUID());
+  const [original] = useState(() => draft.members.filter(m => m.sceneId === id));
   const [selected, setSelected] = useState(() => new Set(original.map(m => m.characterId)));
   const [fragments, setFragments] = useState<Record<string, { hint: string; body: string }>>(
     () => Object.fromEntries(original.map(m => [m.characterId, { hint: m.hint, body: m.body }])));
   const [filter, setFilter] = useState('');
   const visible = draft.people.filter(p => p.number.includes(filter.trim()));
   const path = partyPath + '/scenes';
+  const detailPath = path + '/' + id;
+  const backPath = draft.startedAt && originalScene ? detailPath : path;
   function toggle(personId: string) {
     const next = new Set(selected);
     if (next.has(personId)) next.delete(personId);
@@ -24,16 +27,18 @@ export function SceneForm({ draft, scene, refresh }: { draft: Draft; scene?: Sce
     setFragments(current => ({ ...current, [personId]: { ...(current[personId] ?? { hint: '', body: '' }), [key]: value } }));
   }
   return <>
-    <Back path={path}>К сценам</Back>
-    <h1>{scene ? 'Редактор сцены' : 'Новая сцена'}</h1>
+    <Back path={backPath}>{backPath === detailPath ? 'К сцене' : 'К сценам'}</Back>
+    <h1>{originalScene ? 'Редактор сцены' : 'Новая сцена'}</h1>
+    {originalScene?.version !== scene?.version && <Message role="status">Сцена уже изменилась. Откройте её заново, чтобы увидеть сохранённый вариант.</Message>}
+    {scene?.openedAt && <p className="subtitle">Сцена открыта. Новые участники сразу получат доступ к своим воспоминаниям.</p>}
     <SubmitForm pendingLabel="Сохраняем…" label="Сохранить сцену" save={async data => {
       if (!selected.size) throw new Error('Выберите хотя бы одного участника.');
       const members = Array.from(selected, characterId => ({ characterId, removeImage: data.has('remove-image-' + characterId), ...(fragments[characterId] ?? { hint: '', body: '' }) }));
-      await saveMedia(masterPartyApi + '/scenes', { id, name: data.get('name'), version: scene?.version ?? 0, members }, data);
+      await saveMedia(masterPartyApi + '/scenes', { id, run: draft.run, name: data.get('name'), version: originalScene?.version ?? 0, members }, data);
       await refresh();
-      go(path);
+      go(draft.startedAt ? detailPath : path);
     }}>
-      <Field label="Название сцены" name="name" defaultValue={scene?.name} required maxLength={256} />
+      <Field label="Название сцены" name="name" defaultValue={originalScene?.name} required maxLength={256} />
       <fieldset className="participants">
         <legend>Участники · {selected.size}</legend>
         <Field label="Найти по номеру" type="search" inputMode="numeric" value={filter} onChange={e => setFilter(e.target.value)} />

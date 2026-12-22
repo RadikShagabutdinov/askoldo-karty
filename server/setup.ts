@@ -1,8 +1,8 @@
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
-import { isValidMasterCode, resetMasterCode } from './modules/auth';
-import { hashCode } from './shared/codes';
-import { connection, db, master } from './shared/db';
+import { isValidMasterCode, resetMasterCode } from '@server/modules/auth';
+import { hashCode } from '@server/shared/codes';
+import { connection, db, master } from '@server/shared/db';
 
 async function readCode(resetPassword: boolean) {
   if (!process.stdin.isTTY) {
