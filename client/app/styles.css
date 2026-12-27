@@ -457,6 +457,12 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
   text-shadow: 0 1px 3px var(--bg);
   overflow-wrap: anywhere;
 }
+.memory-tile-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
 .memory-tile[data-locked="true"] {
   color: var(--soft);
 }

@@ -4,17 +4,17 @@ import { entryKey, entryTitle, type Card } from '@/entities/game';
 import { Item } from '@/shared/ui';
 
 const memoryTypes = {
-  free: { label: 'Память', Icon: BookText },
+  free: { Icon: BookText },
   item: { label: 'Предмет', Icon: Box },
   music: { label: 'Музыка', Icon: Music2 },
-  scene: { label: 'Сцена', Icon: Clapperboard },
+  scene: { Icon: Clapperboard },
   confirmation: { label: 'Событие', Icon: MessageCircleQuestion },
 };
 
 export function PlayerCardPage({ card, openingLocked, onWait }: {
   card: Exclude<Card, { status: 'waiting' }>; openingLocked: boolean; onWait: (key: string) => void;
 }) {
-  const counts = { free: 0, music: 0, scene: 0, confirmation: 0 };
+  const counts = { music: 0, confirmation: 0 };
   return <>
     <div className="character-identity">
       <h1 id="character-title" tabIndex={-1}>
@@ -33,11 +33,16 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
         const ready = !available && item.openable && !openingLocked;
         const viewed = available && Boolean(item.viewedAt);
         const StatusIcon = !available ? Lock : viewed ? Check : LockOpen;
-        const { label, Icon } = memoryTypes[item.kind];
-        const shortTitle = item.kind === 'item' ? '№ ' + item.itemNumber : label + ' ' + ++counts[item.kind];
+        const { Icon } = memoryTypes[item.kind];
+        const title = entryTitle(item);
+        const label = item.kind === 'music' || item.kind === 'confirmation'
+          ? memoryTypes[item.kind].label + ' ' + ++counts[item.kind]
+          : item.kind === 'item' ? '№ ' + item.itemNumber : title;
+        const status = ready ? 'Можно открыть' : !available ? 'Закрыто' : viewed ? 'Прочитано' : 'Доступно, не прочитано';
+        const accessibleName = label === title ? title : label + '. ' + title;
         return <li key={key}>
           <Item className="memory-tile glass-surface" data-locked={!available} data-ready={ready} asChild>
-            <a id={'memory-' + key} href={'#entry/' + key} onClick={event => {
+            <a id={'memory-' + key} href={'#entry/' + key} aria-label={accessibleName + '. ' + status} onClick={event => {
               if (available || item.queued || !openingLocked) return;
               event.preventDefault();
               onWait(key);
@@ -46,8 +51,7 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
                 <Icon className="memory-type-icon" />
                 <StatusIcon className="memory-tile-status" />
               </span>
-              <span>{shortTitle}</span>
-              <span className="sr-only">. {entryTitle(item)}. {ready ? 'Можно открыть' : !available ? 'Закрыто' : viewed ? 'Прочитано' : 'Доступно, не прочитано'}</span>
+              <span className="memory-tile-label">{label}</span>
             </a>
           </Item>
         </li>;
