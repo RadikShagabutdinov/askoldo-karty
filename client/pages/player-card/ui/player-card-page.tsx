@@ -1,4 +1,4 @@
-import { BookText, Box, Check, Clapperboard, Lock, MessageCircleQuestion, Music2 } from 'lucide-react';
+import { BookText, Box, Check, Clapperboard, Lock, LockOpen, MessageCircleQuestion, Music2 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { entryKey, entryTitle, type Card } from '@/entities/game';
 import { Item } from '@/shared/ui';
@@ -32,6 +32,7 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
         const available = item.body !== undefined;
         const ready = !available && item.openable && !openingLocked;
         const viewed = available && Boolean(item.viewedAt);
+        const StatusIcon = !available ? Lock : viewed ? Check : LockOpen;
         const { label, Icon } = memoryTypes[item.kind];
         const shortTitle = item.kind === 'item' ? '№ ' + item.itemNumber : label + ' ' + ++counts[item.kind];
         return <li key={key}>
@@ -41,10 +42,11 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
               event.preventDefault();
               onWait(key);
             }}>
-              <Icon className="memory-type-icon" aria-hidden="true" />
+              <span className="memory-tile-icons" aria-hidden="true">
+                <Icon className="memory-type-icon" />
+                <StatusIcon className="memory-tile-status" />
+              </span>
               <span>{shortTitle}</span>
-              {!available && <Lock className="memory-lock" aria-hidden="true" />}
-              {viewed && <Check className="memory-viewed" aria-hidden="true" />}
               <span className="sr-only">. {entryTitle(item)}. {ready ? 'Можно открыть' : !available ? 'Закрыто' : viewed ? 'Прочитано' : 'Доступно, не прочитано'}</span>
             </a>
           </Item>
