@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { entryKey, loadPlayerCard, logoutPlayer } from '@/entities/game';
+import { entryKey, entryTitle, loadPlayerCard, logoutPlayer } from '@/entities/game';
 import { CompletionNotice } from '@/features/completion-notice';
 import { PlayerLoginPage, PlayerWaitingPage } from '@/pages/player-access';
 import { PlayerCardPage } from '@/pages/player-card';
@@ -62,6 +62,8 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
   const activeEntry = entry ? entryKey(entry) : null;
   const showingCard = Boolean(hasCard);
   const activeWait = session && waitDialog?.session === session ? waitDialog : null;
+  const introItem = activeWait && card?.status === 'intro' &&
+    card.entries.find(item => item.kind === 'item' && entryKey(item) === activeWait.key);
   const blockedKey = blockedEntry && entryKey(blockedEntry);
   const openingWaitMessage = hasCard ? card.openingWaitMessage : '';
 
@@ -119,7 +121,7 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
         event.preventDefault();
         (document.getElementById('memory-' + activeWait.key) ?? document.getElementById('character-title'))?.focus({ preventScroll: true });
       }}>
-        <AlertDialogTitle>Воспоминание</AlertDialogTitle>
+      <AlertDialogTitle>{introItem ? entryTitle(introItem) : 'Воспоминание'}</AlertDialogTitle>
         <AlertDialogDescription className="completion-notice-copy">{activeWait.message}</AlertDialogDescription>
         <div className="confirmation-actions"><AlertDialogCancel className="game-button" variant="default">Понятно</AlertDialogCancel></div>
       </AlertDialogContent>

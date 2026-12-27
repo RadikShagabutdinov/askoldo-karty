@@ -413,14 +413,20 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.equal(intro.status, 'intro');
     assert.deepEqual(intro.entries.filter((entry: { body?: string }) => entry.body !== undefined)
       .map((entry: { id: string }) => entry.id), [free]);
-    assert.equal(intro.entries.find((entry: { id: string }) => entry.id === item).hint, '');
+    const hiddenItem = intro.entries.find((entry: { id: string }) => entry.id === item);
+    assert.equal(hiddenItem.name, '');
+    assert.equal(hiddenItem.hint, '');
+    assert.equal(hiddenItem.itemNumber, '9');
+    assert.equal(hiddenItem.body, undefined);
     assert.equal((await request(player + '/card', 200, undefined, otherCookie)).json.status, 'intro');
     assert.deepEqual((await request(open, 409, { run: 1, pin }, playerCookie)).json,
       { error: customWaitMessage, code: 'memory_wait' });
     await request(viewPath('free', secondLater), 409, { run: 1, version: 1 }, otherCookie);
     // Move the disposable database clock reference across the real ten-minute threshold.
     await connection`update party set started_at = clock_timestamp() - interval '9 minutes 50 seconds'`;
-    assert.equal((await request(player + '/card', 200, undefined, otherCookie)).json.status, 'intro');
+    const beforeThreshold = (await request(player + '/card', 200, undefined, playerCookie)).json;
+    assert.equal(beforeThreshold.status, 'intro');
+    assert.deepEqual(beforeThreshold.entries.find((entry: { id: string }) => entry.id === item), hiddenItem);
     await connection`update party set started_at = clock_timestamp() - interval '10 minutes'`;
     const later = (await request(player + '/card', 200, undefined, otherCookie)).json;
     assert.equal(later.status, 'started');

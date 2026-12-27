@@ -155,6 +155,11 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await getImage(images[1], 404, cookies[1]);
   await request(player + '/memories/' + item + '/open', 409, cookies[0], { run, pin: '2468' });
   await finishIntroduction();
+  const closedItem = (await card(cookies[0])).entries.find((entry: Entry) => entry.id === item);
+  assert.equal(closedItem.name, 'Стол');
+  assert.equal(closedItem.hint, base.hint);
+  assert.equal(closedItem.body, undefined);
+  assert.equal(closedItem.image, undefined);
   await request(player + '/memories/' + first.id + '/open', 404, cookies[0], { run, pin: '2468' });
   const ready = (await card(cookies[0])).entries.find((m: Entry) => m.id === first.id);
   assert.equal(ready.body, undefined);
@@ -193,6 +198,11 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await request(player + '/memories/' + item + '/open', 200, cookies[0], { run, pin: '2468' });
   await request(viewPath('item', item), 204, cookies[0], { run, version: 1 });
   await getImage(row(item).imageFile, 200);
+  const openedItem = (await card(cookies[0])).entries.find((entry: Entry) => entry.id === item);
+  assert.equal(openedItem.name, closedItem.name);
+  assert.equal(openedItem.hint, closedItem.hint);
+  assert.equal(openedItem.body, base.body);
+  assert.equal(openedItem.image, row(item).imageFile);
   await request(openScene, 200, master, { run, version: 2 });
   for (const [index, cookie] of cookies.entries()) {
     await getImage(images[index], 404, cookie);

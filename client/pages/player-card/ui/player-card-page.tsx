@@ -39,7 +39,7 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
           ? memoryTypes[item.kind].label + ' ' + ++counts[item.kind]
           : item.kind === 'item' ? '№ ' + item.itemNumber : title;
         const status = ready ? 'Можно открыть' : !available ? 'Закрыто' : viewed ? 'Прочитано' : 'Доступно, не прочитано';
-        const accessibleName = label === title ? title : label + '. ' + title;
+        const accessibleName = label === title || !item.name ? label : label + '. ' + title;
         return <li key={key}>
           <Item className="memory-tile glass-surface" data-locked={!available} data-ready={ready} asChild>
             <a id={'memory-' + key} href={'#entry/' + key} aria-label={accessibleName + '. ' + status} onClick={event => {

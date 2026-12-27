@@ -72,7 +72,8 @@ export function PlayerMemoryPage({ run, entry, refresh, onWait }: {
       <StatusIcon aria-hidden="true" /><Availability available={available} />
     </p>
     <h1 id="memory-title" tabIndex={-1}>{entryTitle(entry)}</h1>
-    {entry.hint && <p className="memory-copy">{entry.hint}</p>}
+    {entry.kind === 'item' && entry.name && <p>Предмет № {entry.itemNumber}</p>}
+    {entry.hint.trim() && <p className="memory-copy">{entry.hint}</p>}
     {available ? <><Card className="memory-body memory-copy">{entry.body || 'Текст пока не добавлен.'}</Card>
       {entry.image && <MemoryImage src={playerApi + '/images/' + entry.image} />}</>
       : <>

@@ -12,8 +12,10 @@ export function readCard(partyId: string, token: string) {
     if (!person.startedAt && !baseId) return { status: 'waiting' };
     const entries = await tx.select({
       id: memories.id, kind: memories.kind, position: memories.position,
-      name: sql<string>`case when ${memories.kind} = 'music' and not (${memoryAvailable})
-        then 'Музыка · ' || ${memories.traitSlot} else ${memories.name} end`,
+      name: sql<string>`case
+        when ${memories.kind} = 'item' and ${locked} then ''
+        when ${memories.kind} = 'music' and not (${memoryAvailable}) then 'Музыка · ' || ${memories.traitSlot}
+        else ${memories.name} end`,
       hint: sql<string>`case when ${locked} and not (${memoryAvailable}) then '' else ${memories.hint} end`,
       confirmationPrompt: sql<string | null>`case when not ${locked} and
         (${memories.kind} = 'confirmation' or (${memories.kind} = 'music' and ${memories.openedAt} is not null))

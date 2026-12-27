@@ -10,7 +10,9 @@ export type PlayerEntry = {
 };
 
 export function entryKey(entry: PlayerEntry) { return entry.kind + '/' + entry.id; }
-export function entryTitle(entry: PlayerEntry) { return entry.kind === 'item' ? 'Предмет № ' + entry.itemNumber : entry.name; }
+export function entryTitle(entry: PlayerEntry) {
+  return entry.kind === 'item' && !entry.name ? 'Предмет № ' + entry.itemNumber : entry.name;
+}
 export function requiresConfirmation(kind: PlayerEntry['kind']) { return kind === 'music' || kind === 'confirmation'; }
 
 export type EditableEntry = {
