@@ -61,10 +61,25 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await request(memoryPath(0), 400, master, { ...first, version: 1 }, { audio: png });
   await request(memoryPath(0), 200, master, { ...first, version: 1, confirmationPrompt: musicPrompt }, { audio });
   const otherSong = randomUUID();
-  for (const [i, slot] of [[0, 2], [1, 1], [1, 2]]) {
+  for (const [i, slot] of [[0, 2], [1, 1]]) {
     await request(memoryPath(i), 200, master, { ...first, id: i === 0 ? otherSong : randomUUID(),
       traitSlot: slot, name: 'Море', trackUrl: '' }, { audio });
   }
+  const withoutTrack = { ...base, id: randomUUID(), kind: 'music', name: 'Море', traitSlot: 2, trackUrl: '' };
+  await request(memoryPath(1), 200, master, withoutTrack);
+  const created = (await draft()).memories.find((memory: { id: string }) => memory.id === withoutTrack.id);
+  assert.equal(created.trackUrl, null);
+  assert.equal(created.audioFile, null);
+  const update = { ...withoutTrack, version: 1, body: 'Новый текст' };
+  await request(memoryPath(1), 200, master, update);
+  const edited = (await draft()).memories.find((memory: { id: string }) => memory.id === withoutTrack.id);
+  assert.equal(edited.body, update.body);
+  assert.equal(edited.trackUrl, null);
+  assert.equal(edited.audioFile, null);
+  const partialArchive = Buffer.from(await (await request(admin + '/music.zip', 200, master)).arrayBuffer());
+  assert.ok(partialArchive.includes(Buffer.from('2-1 Море.wav')));
+  assert.ok(!partialArchive.includes(Buffer.from('2-2 Море')));
+  await request(memoryPath(1), 200, master, { ...update, version: 2 }, { audio });
   const free = randomUUID(), item = randomUUID();
   await request(memoryPath(0), 200, master, { ...base, id: free, name: 'Комната', kind: 'free' }, { image: png });
   await request(memoryPath(0), 200, master, { ...base, id: item, name: 'Стол', kind: 'item', pin: '2468', itemNumber: '3' }, { image: png });

@@ -62,7 +62,7 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
         </SelectField>}
         <Field label="Ссылка на песню" type="url" name="trackUrl" defaultValue={original?.trackUrl ?? ''} maxLength={2048} />
         <Field label={original?.audioFile ? 'Заменить аудиофайл' : 'Аудиофайл для подборки'} type="file" name="audio" accept=".mp3,.m4a,.aac,.wav" />
-        <small>MP3, M4A, AAC или WAV, до 40 МиБ. Можно сохранить ссылку и добавить файл позже.</small>
+        <small>Ссылку и аудиофайл можно добавить позже. Форматы MP3, M4A, AAC или WAV, до 40 МиБ.</small>
         {!started && original?.audioFile && !original.trackUrl && <small>Чтобы удалить только аудиофайл, сначала сохраните ссылку на песню.</small>}
       </>}
       {kind === 'item' && <>

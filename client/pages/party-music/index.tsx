@@ -29,7 +29,7 @@ export function PartyMusic({ draft, refresh }: { draft: Draft; refresh: () => Pr
         <div className="music-details">
           <small>№ {person.number} · {trait}</small>
           {song?.name || 'Ждём песню'}
-          {song && <small>{song.audioFile ? 'Файл готов' : 'Есть ссылка'}</small>}
+          {song && <small>{song.audioFile ? 'Файл готов' : song.trackUrl ? 'Есть ссылка' : 'Нет ссылки и аудиофайла'}</small>}
           {song?.trackUrl && <ActionLink target="_blank" rel="noreferrer" href={song.trackUrl}>Открыть трек</ActionLink>}
         </div>
         <div className="music-actions">

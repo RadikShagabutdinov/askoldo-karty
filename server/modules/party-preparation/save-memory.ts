@@ -26,7 +26,6 @@ export async function saveMemory(partyId: string, characterId: string, { id, ver
       imageFile: await files.replace(previous?.imageFile ?? null, image, 'image', removeImage),
       audioFile: await files.replace(previous?.audioFile ?? null, audio, 'audio', kind !== 'music')
     };
-    if (kind === 'music' && !values.trackUrl && !media.audioFile) invalid('Добавьте ссылку на песню или аудиофайл.');
     if (version === 0) {
       if (kind === 'item' && !hash) invalid('Введите PIN с наклейки.');
       const saved = await tx.insert(memories).values({ id, characterId, ...values, ...media, confirmationPrompt: prompt, pinHash: hash })
