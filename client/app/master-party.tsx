@@ -1,4 +1,5 @@
 import { characterEntries, type Draft } from '@/entities/game';
+import { MemoryOrderEditor } from '@/features/order-memories';
 import { PartyMusic } from '@/pages/party-music';
 import { DraftCharacter, DraftEditor } from '@/pages/party-draft';
 import { PartyPlayers } from '@/pages/party-players';
@@ -53,6 +54,7 @@ export function MasterParty({ draft, segments, refresh }: {
   }
 
   if (group === 'characters') {
+    if (person && section === 'order') return <MemoryOrderEditor draft={draft} person={person} refresh={refresh} />;
     if (id === 'new' || (person && section === 'edit')) {
       return <DraftEditor draft={draft} refresh={refresh} edit={{ kind: 'character', person }} />;
     }
@@ -64,11 +66,10 @@ export function MasterParty({ draft, segments, refresh }: {
       }
     }
     if (draft.startedAt && person) {
-      const entries = characterEntries(draft, person.id);
       const entry = section === 'entries' && entryKind === 'scene'
-        ? entries.find(item => item.source === 'scene' && item.id === entryId)
+        ? characterEntries(draft, person.id).find(item => item.source === 'scene' && item.id === entryId)
         : undefined;
-      if (!section || entry) return <RunningCharacter draft={draft} person={person} entries={entries} entry={entry} refresh={refresh} />;
+      if (!section || entry) return <RunningCharacter draft={draft} person={person} entry={entry} refresh={refresh} />;
     }
     if (person && !section) return <DraftCharacter draft={draft} person={person} />;
   }

@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import type { Draft } from '@/entities/game';
+import { masterPartyApi, masterRequest, type Draft } from '@/entities/game';
 import { partyPath } from '@/shared/navigation';
-import { ActionLink, Button, Row } from '@/shared/ui';
-import { SceneOrderEditor } from './scene-order-editor';
+import { ActionLink, Button, OrderEditor, Row } from '@/shared/ui';
 
 export function PartyScenes({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
   const [editingOrder, setEditingOrder] = useState(false);
   const path = partyPath + '/scenes';
 
-  if (editingOrder) return <SceneOrderEditor draft={draft} refresh={refresh} close={() => setEditingOrder(false)} />;
+  if (editingOrder) return <OrderEditor items={draft.scenes} title="Порядок сцен" noun="сцену"
+    instructions="Перетаскивайте сцены за ручку или меняйте их местами стрелками."
+    saveOrder={(previousIds, sceneIds) => masterRequest(masterPartyApi + '/scenes/order', { run: draft.run, previousIds, sceneIds })}
+    refresh={refresh} close={() => setEditingOrder(false)} />;
 
   return <>
     <div className="scene-list-actions">

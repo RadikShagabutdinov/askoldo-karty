@@ -7,6 +7,7 @@ export { ConnectionMessage } from './connection-message';
 export { CheckField } from './check-field';
 export { Disclosure } from './disclosure';
 export { Message } from './message';
+export { OrderEditor } from './order-editor';
 export { ConfirmationContent } from './confirmation-content';
 export { Card } from './shadcn/card';
 export { Item } from './shadcn/item';

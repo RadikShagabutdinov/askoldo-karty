@@ -4,7 +4,7 @@ import { ApiError } from '@server/shared/http';
 import { requireRun } from '@server/shared/http/party-run';
 import { playerCharacterQuery } from '@server/modules/auth';
 import { lockParty, missing } from '@server/modules/party-preparation';
-import { lockPlayerOpening, recordPlayerOpening, requireOpeningAvailable } from './player-opening';
+import { lockPlayerOpening, recordPlayerOpening, requireOpeningAvailable, requireTurn } from './player-opening';
 import { memoryAccess } from '@server/shared/db/memory-access';
 
 export function openEntry(partyId: string, token: string, id: string,
@@ -26,6 +26,7 @@ export function openEntry(partyId: string, token: string, id: string,
       if (!scene) missing();
       if (!scene.openedAt || scene.version !== version) throw new ApiError(409, 'Воспоминание изменилось или закрыто.');
       if (scene.grantedAt) return;
+      requireTurn(access, 'scene/' + id, person.openingWaitMessage);
       const openedAt = requireOpeningAvailable(person, lastOpened);
       await tx.update(sceneMembers).set({ openedAt }).where(scope);
       await recordPlayerOpening(tx, person.id, openedAt);
@@ -38,6 +39,7 @@ export function openEntry(partyId: string, token: string, id: string,
         throw new ApiError(409, 'Воспоминание изменилось или закрыто.');
       }
       if (memory.grantedAt || access.baseId === id) return;
+      requireTurn(access, 'memory/' + id, person.openingWaitMessage);
       if ((kind === 'confirmation' || kind === 'music') && !confirmed) {
         throw new ApiError(400, kind === 'music' ? 'Подтвердите, что услышали свою песню.' : 'Подтвердите, что событие произошло.');
       }

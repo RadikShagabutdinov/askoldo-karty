@@ -61,6 +61,8 @@ export async function deleteMemory(partyId: string, characterId: string, id: str
   await draftMediaWrite(partyId, run, async (tx, files) => {
     const memory = await readMemory(tx, partyId, characterId, id, version);
     await removeMemoryFiles(files, memory);
+    await tx.update(characters).set({ baseMemoryId: null, baseFixed: false })
+      .where(and(eq(characters.id, characterId), eq(characters.baseMemoryId, id)));
     await tx.delete(memories).where(eq(memories.id, id));
   });
   return { id };

@@ -403,10 +403,11 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   const waiting = await draft();
   assert.deepEqual(waiting, {
     ...beforeReset, startedAt: null, run: nextRun, introductionLocked: true,
-    people: beforeReset.people.map((person: { memoryComplete: boolean }) => ({ ...person, memoryComplete: false, ...('lastMemoryOpenedAt' in person ? { lastMemoryOpenedAt: null } : {}) })),
-    memories: beforeReset.memories.map((m: Entry) => ({ ...m, openedAt: null, playerOpenedAt: null, viewedAt: null, available: beforeReset.memories.find((candidate: Entry) => candidate.characterId === m.characterId && candidate.kind === 'free')?.id === m.id })),
+    people: beforeReset.people.map((person: { nextBaseId: string | null }) => ({ ...person, memoryComplete: false, baseFixed: false, baseId: person.nextBaseId })),
+    memories: beforeReset.memories.map((m: Entry) => ({ ...m, openedAt: null, playerOpenedAt: null, viewedAt: null, openable: false,
+      available: beforeReset.memories.find((candidate: Entry) => candidate.characterId === m.characterId && candidate.kind === 'free')?.id === m.id })),
     scenes: beforeReset.scenes.map((s: { id: string }) => ({ ...s, openedAt: null })),
-    members: beforeReset.members.map((m: Member) => ({ ...m, openedAt: null, available: false, viewedAt: null, quality: '' }))
+    members: beforeReset.members.map((m: Member) => ({ ...m, openedAt: null, available: false, openable: false, viewedAt: null, quality: '' }))
   });
   assert.equal((await card(cookies[0])).status, 'intro');
   assert.ok((await card(cookies[0])).entries.every((entry: Entry) => entry.viewedAt === null));

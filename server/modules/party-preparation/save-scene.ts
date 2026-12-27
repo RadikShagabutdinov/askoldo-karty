@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { sceneMembers, scenes } from '@server/shared/db';
 import { conflict, partyMediaWrite } from './party-records';
+import { nextPosition } from './memory-order';
 
 type SceneUpdate = {
   id: string; version: number; run: number; name: string;
@@ -25,7 +26,8 @@ export async function saveScene(partyId: string, { id, version, run, name, membe
       oldMembers.delete(member.characterId);
       const unchanged = old && old.hint === member.hint && old.body === member.body && old.imageFile === imageFile;
       const memberVersion = old ? old.version + (unchanged ? 0 : 1) : 1;
-      rows.push({ ...member, partyId, sceneId: id, imageFile, version: memberVersion,
+      const position = old?.position ?? await nextPosition(tx, member.characterId);
+      rows.push({ ...member, partyId, sceneId: id, position, imageFile, version: memberVersion,
         openedAt: old?.openedAt ?? null, viewedAt: old?.viewedAt ?? null, quality: old?.quality ?? '' });
     }
     for (const removed of oldMembers.values()) await files.replace(removed.imageFile, undefined, 'image', true);

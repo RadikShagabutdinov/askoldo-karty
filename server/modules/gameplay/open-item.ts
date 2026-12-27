@@ -1,10 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 import { verifyCode } from '@server/shared/codes';
 import { db, memories } from '@server/shared/db';
+import { memoryAccess } from '@server/shared/db/memory-access';
 import { requireRun } from '@server/shared/http/party-run';
 import { playerCharacterQuery } from '@server/modules/auth';
 import { lockParty } from '@server/modules/party-preparation';
-import { lockPlayerOpening, recordPlayerOpening, requireOpeningAvailable } from './player-opening';
+import { lockPlayerOpening, recordPlayerOpening, requireOpeningAvailable, requireTurn } from './player-opening';
 
 const pinWindowMs = 60_000;
 const pinAttemptLimit = 5;
@@ -24,7 +25,10 @@ export function openItem(partyId: string, token: string, memoryId: string, pin: 
     }).from(memories).where(and(eq(memories.id, memoryId), eq(memories.characterId, person.id),
       eq(memories.kind, 'item'))).for('update');
     if (!memory?.pinHash) return { status: 404, error: 'Ячейка не найдена.' } as const;
-    if (!memory.playerOpenedAt) requireOpeningAvailable(person, lastOpened);
+    if (!memory.playerOpenedAt) {
+      requireTurn(await memoryAccess(tx, person), 'memory/' + memoryId, person.openingWaitMessage);
+      requireOpeningAvailable(person, lastOpened);
+    }
 
     const now = new Date();
     const windowEnd = (memory.pinWindowStart?.getTime() ?? 0) + pinWindowMs;

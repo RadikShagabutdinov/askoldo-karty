@@ -12,6 +12,7 @@ import { readParty } from './parties';
 import { lockParty } from './party-records';
 import { readPlayerCode, saveCharacter } from './save-character';
 import { saveMemory } from './save-memory';
+import { saveMemoryOrder } from './memory-order';
 import { saveScene } from './save-scene';
 import { saveSceneOrder } from './save-scene-order';
 
@@ -31,6 +32,18 @@ function sceneIds(value: unknown) {
   const ids = value.map(uuid);
   if (new Set(ids).size !== ids.length) invalid('Сцена указана дважды.');
   return ids;
+}
+
+function entryKeys(value: unknown) {
+  if (!Array.isArray(value)) invalid('Проверьте список воспоминаний.');
+  const keys = value.map(key => {
+    if (typeof key !== 'string') invalid('Проверьте список воспоминаний.');
+    const [source, id, extra] = key.split('/');
+    if (extra !== undefined || (source !== 'memory' && source !== 'scene')) invalid('Проверьте список воспоминаний.');
+    return source + '/' + uuid(id);
+  });
+  if (new Set(keys).size !== keys.length) invalid('Воспоминание указано дважды.');
+  return keys;
 }
 
 export const partyPreparationRoutes = new Hono<PartyContext>()
@@ -88,6 +101,14 @@ export const partyPreparationRoutes = new Hono<PartyContext>()
     if (kind === 'item' && pin && !/^\d+$/.test(pin)) invalid('PIN должен состоять из цифр.');
     return c.json(await saveMemory(partyId, characterId, { ...recordFields, kind, name, hint, confirmationPrompt, body: text, itemNumber, pin, traitSlot, trackUrl,
       image: files.get('image'), audio: files.get('audio'), removeImage: body.removeImage === true }));
+  })
+  .post('/characters/:character/memories/order', async c => {
+    const body = await form(c);
+    const previous = entryKeys(body.previousKeys);
+    const next = entryKeys(body.entryKeys);
+    const expected = new Set(previous);
+    if (previous.length !== next.length || next.some(key => !expected.has(key))) invalid('Проверьте список воспоминаний.');
+    return c.json(await saveMemoryOrder(c.get('partyId'), uuid(c.req.param('character')), readRun(body.run), previous, next));
   })
   .post('/scenes/order', async c => {
     const body = await form(c);

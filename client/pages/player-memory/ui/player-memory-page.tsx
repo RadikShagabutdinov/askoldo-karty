@@ -76,7 +76,8 @@ export function PlayerMemoryPage({ run, entry, refresh, onWait }: {
     {available ? <><Card className="memory-body memory-copy">{entry.body || 'Текст пока не добавлен.'}</Card>
       {entry.image && <MemoryImage src={playerApi + '/images/' + entry.image} />}</>
       : <>
-        {!entry.openable && <p>{entry.kind === 'music' ? 'Мастер разрешит открыть воспоминание, когда зазвучит песня.'
+        {!entry.openable && <p>{entry.queued ? 'Воспоминание ждёт своей очереди.'
+          : entry.kind === 'music' ? 'Мастер разрешит открыть воспоминание, когда зазвучит песня.'
           : entry.kind === 'scene' ? 'Мастер разрешит открыть воспоминание после отыгрыша сцены.' : 'Воспоминание пока недоступно.'}</p>}
         {entry.confirmationPrompt && entry.openable &&
           <p className="memory-copy">{entry.confirmationPrompt}</p>}

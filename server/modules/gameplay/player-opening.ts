@@ -19,6 +19,11 @@ export function requireOpeningAvailable(person: { startedAt: Date | null; openin
   return now;
 }
 
+export function requireTurn(access: { locked: boolean; ready: Set<string> }, key: string, waitMessage: string) {
+  if (access.locked) throw new ApiError(409, waitMessage, undefined, 'memory_wait');
+  if (!access.ready.has(key)) throw new ApiError(409, 'Воспоминание ждёт своей очереди.');
+}
+
 export async function recordPlayerOpening(tx: Transaction, characterId: string, openedAt: Date) {
   await tx.update(characters).set({ lastMemoryOpenedAt: openedAt }).where(eq(characters.id, characterId));
 }

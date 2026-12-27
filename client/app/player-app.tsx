@@ -56,7 +56,7 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
   const requestedEntry = hasCard && (card.entries.find(item => '#entry/' + entryKey(item) === hash) ??
     card.entries.find(item => item.kind !== 'scene' && /^#entry\/(?:free|item|music|confirmation)\//.test(hash) &&
       hash.split('/')[2] === item.id));
-  const blockedEntry = requestedEntry && requestedEntry.body === undefined && openingLocked ? requestedEntry : null;
+  const blockedEntry = requestedEntry && requestedEntry.body === undefined && !requestedEntry.queued && openingLocked ? requestedEntry : null;
   const resetting = Boolean(session && previousSession.current && session !== previousSession.current);
   const entry = blockedEntry || resetting ? null : requestedEntry;
   const activeEntry = entry ? entryKey(entry) : null;

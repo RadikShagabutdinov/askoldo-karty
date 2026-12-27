@@ -33,6 +33,8 @@ export const characters = pgTable('character', {
   codeBox: text('code_box'),
   completionMessageRead: boolean('completion_message_read').notNull().default(false),
   lastMemoryOpenedAt: timestamp('last_memory_opened_at', { withTimezone: true }),
+  baseMemoryId: uuid('base_memory_id'),
+  baseFixed: boolean('base_fixed').notNull().default(false),
   version: integer().notNull().default(1)
 }, t => [
   unique('character_party_number').on(t.partyId, t.number),
@@ -42,6 +44,7 @@ export const characters = pgTable('character', {
 export const memories = pgTable('memory', {
   id: uuid().primaryKey(),
   characterId: uuid('character_id').notNull().references(() => characters.id),
+  position: integer().notNull(),
   kind: text({ enum: ['free', 'item', 'music', 'confirmation'] }).notNull(),
   name: text().notNull(),
   hint: text().notNull(),
@@ -81,6 +84,7 @@ export const scenes = pgTable('scene', {
 export const sceneMembers = pgTable('scene_member', {
   partyId: uuid('party_id').notNull(),
   sceneId: uuid('scene_id').notNull(),
+  position: integer().notNull(),
   imageFile: text('image_file'),
   characterId: uuid('character_id').notNull(),
   hint: text().notNull(),

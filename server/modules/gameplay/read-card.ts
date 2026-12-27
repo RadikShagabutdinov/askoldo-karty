@@ -8,28 +8,26 @@ export function readCard(partyId: string, token: string) {
   return db.transaction(async tx => {
     const [person] = await playerCharacterQuery(tx, token, partyId);
     if (!person) return null;
-    const { locked, baseId, memoryAvailable, sceneAvailable } = await memoryAccess(tx, person);
+    const { locked, baseId, memoryAvailable, sceneAvailable, ready, queued } = await memoryAccess(tx, person);
     if (!person.startedAt && !baseId) return { status: 'waiting' };
     const entries = await tx.select({
-      id: memories.id, kind: memories.kind,
+      id: memories.id, kind: memories.kind, position: memories.position,
       name: sql<string>`case when ${memories.kind} = 'music' and not (${memoryAvailable})
         then 'Музыка · ' || ${memories.traitSlot} else ${memories.name} end`,
       hint: sql<string>`case when ${locked} and not (${memoryAvailable}) then '' else ${memories.hint} end`,
       confirmationPrompt: sql<string | null>`case when not ${locked} and
         (${memories.kind} = 'confirmation' or (${memories.kind} = 'music' and ${memories.openedAt} is not null))
         then ${memories.confirmationPrompt} end`,
-      openable: sql<boolean>`not ${locked} and (${memories.kind} <> 'music' or ${memories.openedAt} is not null)`,
       itemNumber: memories.itemNumber,
       image: sql<string | null>`case when ${memoryAvailable} then ${memories.imageFile} end`,
       viewedAt: memories.viewedAt,
       viewVersion: memories.version,
       body: sql<string | null>`case when ${memoryAvailable} then ${memories.body} end`
     }).from(memories).where(eq(memories.characterId, person.id))
-      .orderBy(asc(memories.kind), asc(memories.name), asc(memories.id));
+      .orderBy(asc(memories.position));
     const assigned = await tx.select({
-      id: scenes.id, name: scenes.name, hint: sql<string>`case when ${locked} then '' else ${sceneMembers.hint} end`,
+      id: scenes.id, position: sceneMembers.position, name: scenes.name, hint: sql<string>`case when ${locked} then '' else ${sceneMembers.hint} end`,
       quality: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.quality} end`,
-      openable: sql<boolean>`not ${locked} and ${scenes.openedAt} is not null`,
       confirmationPrompt: sql<string | null>`null::text`,
       image: sql<string | null>`case when ${sceneAvailable} then ${sceneMembers.imageFile} end`,
       viewedAt: sceneMembers.viewedAt,
@@ -49,10 +47,13 @@ export function readCard(partyId: string, token: string) {
       entries: [
         ...entries,
         ...assigned.map(({ quality, ...entry }) => ({ ...entry, kind: 'scene' as const, itemNumber: null }))
-      ].map(({ body, image, viewVersion, viewedAt, confirmationPrompt, openable, ...entry }) => body === null
-        ? { ...entry, viewedAt: null, openable, ...(openable && { openVersion: viewVersion }),
-          ...(confirmationPrompt && { confirmationPrompt }) }
-        : { ...entry, openable: false, viewedAt, body, viewVersion, ...(image && { image }) })
+      ].sort((a, b) => a.position - b.position).map(({ body, image, viewVersion, viewedAt, confirmationPrompt, position, ...entry }) => {
+        if (body !== null) return { ...entry, openable: false, viewedAt, body, viewVersion, ...(image && { image }) };
+        const key = (entry.kind === 'scene' ? 'scene/' : 'memory/') + entry.id;
+        const openable = ready.has(key);
+        return { ...entry, viewedAt: null, openable, ...(queued.has(key) && { queued: true }),
+          ...(openable && { openVersion: viewVersion, ...(confirmationPrompt && { confirmationPrompt }) }) };
+      })
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

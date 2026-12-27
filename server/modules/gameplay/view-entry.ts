@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { db, memories, sceneMembers, scenes } from '@server/shared/db';
+import { characters, db, memories, sceneMembers, scenes } from '@server/shared/db';
 import { memoryAccess } from '@server/shared/db/memory-access';
 import { ApiError } from '@server/shared/http';
 import { requireRun } from '@server/shared/http/party-run';
@@ -37,6 +37,9 @@ export function viewEntry(partyId: string, token: string, id: string,
       throw new ApiError(409, 'Воспоминание изменилось или закрыто.');
     }
     const firstBaseView = access.baseId === id && !memory.viewedAt;
+    if (firstBaseView) {
+      await tx.update(characters).set({ baseMemoryId: id, baseFixed: true }).where(eq(characters.id, person.id));
+    }
     const [viewed] = await tx.update(memories).set({ viewedAt: sql`coalesce(${memories.viewedAt}, clock_timestamp())`,
       ...(firstBaseView && { playerOpenedAt: sql`coalesce(${memories.playerOpenedAt}, clock_timestamp())` }) }).where(scope)
       .returning({ viewedAt: memories.viewedAt });

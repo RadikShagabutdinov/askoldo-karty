@@ -3,6 +3,7 @@ import { hashCode } from '@server/shared/codes';
 import { characters, memories } from '@server/shared/db';
 import { invalid } from '@server/shared/http';
 import { belongsToCharacter, conflict, partyMediaWrite, missing } from './party-records';
+import { nextPosition } from './memory-order';
 
 type MemoryUpdate = {
   id: string; version: number; run: number; kind: 'free' | 'item' | 'music' | 'confirmation'; name: string; hint: string; body: string;
@@ -14,8 +15,8 @@ type MemoryUpdate = {
 export async function saveMemory(partyId: string, characterId: string, { id, version, run, pin, image, audio, removeImage, confirmationPrompt, ...values }: MemoryUpdate) {
   const { kind } = values;
   const hash = kind === 'item' && pin ? await hashCode(pin) : null;
-  await partyMediaWrite(partyId, run, async (tx, files) => {
-    const [person] = await tx.select({ id: characters.id }).from(characters)
+  await partyMediaWrite(partyId, run, async (tx, files, party) => {
+    const [person] = await tx.select({ id: characters.id, baseMemoryId: characters.baseMemoryId, baseFixed: characters.baseFixed }).from(characters)
       .where(belongsToCharacter(partyId, characterId));
     if (!person) missing();
     const sameEntry = and(eq(memories.id, id), eq(memories.characterId, characterId), eq(memories.version, version));
@@ -28,7 +29,8 @@ export async function saveMemory(partyId: string, characterId: string, { id, ver
     };
     if (version === 0) {
       if (kind === 'item' && !hash) invalid('Введите PIN с наклейки.');
-      const saved = await tx.insert(memories).values({ id, characterId, ...values, ...media, confirmationPrompt: prompt, pinHash: hash })
+      const position = await nextPosition(tx, characterId);
+      const saved = await tx.insert(memories).values({ id, characterId, position, ...values, ...media, confirmationPrompt: prompt, pinHash: hash })
         .onConflictDoNothing({ target: memories.id }).returning({ id: memories.id });
       if (!saved.length) conflict();
     } else {
@@ -39,6 +41,11 @@ export async function saveMemory(partyId: string, characterId: string, { id, ver
         ...((changedKind || hash) && { pinAttempts: 0, pinWindowStart: null }),
         pinHash: kind === 'item' && !hash ? undefined : hash }).where(sameEntry).returning({ id: memories.id });
       if (!saved.length) conflict();
+    }
+    if (person.baseMemoryId === id && kind !== 'free') {
+      await tx.update(characters).set({ baseMemoryId: null }).where(eq(characters.id, characterId));
+    } else if (party.startedAt && !person.baseFixed && kind === 'free') {
+      await tx.update(characters).set({ baseMemoryId: id, baseFixed: true }).where(eq(characters.id, characterId));
     }
   });
   return { id };

@@ -1,12 +1,13 @@
+import { CharacterMemories } from '@/features/order-memories';
 import { CircleCheck } from 'lucide-react';
-import { memoryProgress, type Character, type Draft, type EditableEntry } from '@/entities/game';
+import type { Character, Draft, EditableEntry } from '@/entities/game';
 import { MemoryEditor } from '@/features/edit-live-memory';
 import { PlayerCode } from '@/features/reveal-player-code';
 import { partyPath } from '@/shared/navigation';
-import { ActionLink, Back, Row } from '@/shared/ui';
+import { ActionLink, Back } from '@/shared/ui';
 
-export function RunningCharacter({ draft, person, entries, entry, refresh }: {
-  draft: Draft; person: Character; entries: EditableEntry[]; entry?: EditableEntry; refresh: () => Promise<void>;
+export function RunningCharacter({ draft, person, entry, refresh }: {
+  draft: Draft; person: Character; entry?: EditableEntry; refresh: () => Promise<void>;
 }) {
   if (entry) {
     const scene = draft.scenes.find(item => item.id === entry.id)!;
@@ -22,16 +23,6 @@ export function RunningCharacter({ draft, person, entries, entry, refresh }: {
     {person.memoryComplete && <p className="completion-status"><CircleCheck aria-hidden="true" />Вся память открыта</p>}
     <ActionLink href={'#' + path + '/edit'}>Изменить карточку</ActionLink>
     <PlayerCode key={person.id + '/' + person.version} person={person} />
-    <section>
-      <div className="section-head"><h2>Воспоминания</h2>
-        <ActionLink href={'#' + path + '/memories/new'}>Добавить воспоминание</ActionLink></div>
-      {!entries.length && <p>На карте пока нет воспоминаний.</p>}
-      <div className="rows memory-progress-list">{entries.map(item => {
-        const progress = memoryProgress(item.available, item.viewedAt);
-        return <Row key={item.source + '/' + item.id} title={item.name}
-          className={progress.className} detail={progress.label}
-          path={path + '/entries/' + item.source + '/' + item.id} />;
-      })}</div>
-    </section>
+    <CharacterMemories draft={draft} person={person} />
   </>;
 }

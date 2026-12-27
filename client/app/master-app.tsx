@@ -35,7 +35,8 @@ function Cabinet({ route, hash, logout, leaving, notice }: {
   const { segments } = route;
   const url = route.legacyId ? '/api/admin/parties/' + encodeURIComponent(route.legacyId) : masterPartyApi;
   const load = useCallback(() => masterRequest<Draft>(url), [url]);
-  const { value: draft, error, refresh } = useRefresh(load, draft => Boolean(draft.startedAt));
+  const viewingCharacter = segments[0] === 'characters' && Boolean(segments[1]) && (!segments[2] || segments[2] === 'order');
+  const { value: draft, error, refresh } = useRefresh(load, draft => Boolean(draft.startedAt) || viewingCharacter);
   const [passwordChanged, setPasswordChanged] = useState(false);
   const screenSegments = partyScreenSegments(segments, draft);
   const needsCanonicalHash = Boolean(draft && (route.legacyId || screenSegments !== segments));

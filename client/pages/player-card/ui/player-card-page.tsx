@@ -37,7 +37,7 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
         return <li key={key}>
           <Item className="memory-tile glass-surface" data-locked={!available} data-ready={ready} asChild>
             <a id={'memory-' + key} href={'#entry/' + key} onClick={event => {
-              if (available || !openingLocked) return;
+              if (available || item.queued || !openingLocked) return;
               event.preventDefault();
               onWait(key);
             }}>

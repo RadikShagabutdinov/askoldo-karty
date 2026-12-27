@@ -1,5 +1,5 @@
 import { asc, eq, sql } from 'drizzle-orm';
-import { characters, db, parties } from '@server/shared/db';
+import { characters, db, memories, parties } from '@server/shared/db';
 import { requireRun } from '@server/shared/http/party-run';
 import { lockParty } from '@server/modules/party-preparation';
 
@@ -21,6 +21,12 @@ export function startParty(partyId: string, run: number) {
       return fields.length ? [{ number: person.number, fields }] : [];
     });
     if (incomplete.length) return { error: 'Заполните карточки перед стартом.', incomplete };
+    await tx.execute(sql`
+      update ${characters} set base_memory_id = first_free.id, base_fixed = true
+      from (select distinct on (character_id) character_id, id from ${memories}
+        where kind = 'free' order by character_id, position) as first_free
+      where ${characters.id} = first_free.character_id and ${characters.partyId} = ${partyId} and not ${characters.baseFixed}
+    `);
     const [started] = await tx.update(parties).set({ startedAt: sql`clock_timestamp()` })
       .where(eq(parties.id, partyId)).returning({ startedAt: parties.startedAt });
     return started;

@@ -1,7 +1,8 @@
 export type Quality = { name: string; source: 'base'; slot: 1 | 2 }
   | { name: string; source: 'scene'; sceneId: string };
 
-export type Character = { id: string; number: string; qualities: Quality[]; hasCode: boolean; memoryComplete: boolean; version: number };
+export type Character = { id: string; number: string; qualities: Quality[]; hasCode: boolean; memoryComplete: boolean; version: number;
+  baseId: string | null; nextBaseId: string | null; baseFixed: boolean };
 
 export function baseTrait(person: Character | undefined, slot: 1 | 2): string {
   return person?.qualities.find(quality => quality.source === 'base' && quality.slot === slot)?.name ?? '';

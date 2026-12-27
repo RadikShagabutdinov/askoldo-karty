@@ -4,46 +4,52 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, 
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
-import { masterPartyApi, masterRequest, type Draft, type Scene } from '@/entities/game';
-import { Button, Message } from '@/shared/ui';
+import { Button } from './button';
+import { Message } from './message';
+
+type OrderItem = { id: string; name: string; detail?: string };
 
 function sameOrder(left: string[], right: string[]) {
   return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
-function SortableScene({ scene, index, count, busy, dragging, move }: {
-  scene: Scene; index: number; count: number; busy: boolean; dragging: boolean; move: (id: string, offset: number) => void;
+function SortableRow({ item, noun, index, count, busy, dragging, move }: {
+  item: OrderItem; noun: string; index: number; count: number; busy: boolean; dragging: boolean; move: (id: string, offset: number) => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id: scene.id, disabled: busy });
-  return <li className="scene-order-row" ref={setNodeRef} data-dragging={isDragging}
+    useSortable({ id: item.id, disabled: busy });
+  return <li className="order-row" ref={setNodeRef} data-dragging={isDragging}
     style={{ transform: CSS.Translate.toString(transform), transition }}>
-    <Button {...attributes} {...listeners} ref={setActivatorNodeRef} variant="ghost" className="scene-drag-handle"
-      data-no-tab-swipe aria-label={'Перетащить сцену «' + scene.name + '»'} disabled={busy}>
+    <Button {...attributes} {...listeners} ref={setActivatorNodeRef} variant="ghost" className="order-drag-handle"
+      data-no-tab-swipe aria-label={'Перетащить ' + noun + ' «' + item.name + '»'} disabled={busy}>
       <GripVertical aria-hidden="true" />
     </Button>
-    <span className="scene-order-name">{scene.name}</span>
-    <Button variant="ghost" className="scene-order-arrow" aria-label={'Поднять сцену «' + scene.name + '»'}
-      disabled={busy || dragging || index === 0} onClick={() => move(scene.id, -1)}><ArrowUp aria-hidden="true" /></Button>
-    <Button variant="ghost" className="scene-order-arrow" aria-label={'Опустить сцену «' + scene.name + '»'}
-      disabled={busy || dragging || index === count - 1} onClick={() => move(scene.id, 1)}><ArrowDown aria-hidden="true" /></Button>
+    <span className="order-name">{item.name}{item.detail && <small>{item.detail}</small>}</span>
+    <Button variant="ghost" className="order-arrow" aria-label={'Поднять ' + noun + ' «' + item.name + '»'}
+      disabled={busy || dragging || index === 0} onClick={() => move(item.id, -1)}><ArrowUp aria-hidden="true" /></Button>
+    <Button variant="ghost" className="order-arrow" aria-label={'Опустить ' + noun + ' «' + item.name + '»'}
+      disabled={busy || dragging || index === count - 1} onClick={() => move(item.id, 1)}><ArrowDown aria-hidden="true" /></Button>
   </li>;
 }
 
-export function SceneOrderEditor({ draft, refresh, close }: { draft: Draft; refresh: () => Promise<void>; close: () => void }) {
-  const [original] = useState(draft.scenes);
-  const [ids, setIds] = useState(() => original.map(scene => scene.id));
+export function OrderEditor({ items, title, noun, instructions, saveOrder, refresh, close }: {
+  items: OrderItem[]; title: string; noun: string; instructions: string;
+  saveOrder: (previous: string[], next: string[]) => Promise<unknown>;
+  refresh: () => Promise<void>; close: () => void;
+}) {
+  const [original] = useState(items);
+  const [ids, setIds] = useState(() => original.map(item => item.id));
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
-  const originalIds = original.map(scene => scene.id);
-  const sceneById = new Map([...original, ...draft.scenes].map(scene => [scene.id, scene]));
+  const originalIds = original.map(item => item.id);
+  const itemById = new Map([...original, ...items].map(item => [item.id, item]));
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
-  const sceneName = (id: string | number) => sceneById.get(String(id))?.name ?? '';
+  const itemName = (id: string | number) => itemById.get(String(id))?.name ?? '';
   function move(id: string, offset: number) {
     setIds(current => {
       const index = current.indexOf(id);
@@ -65,7 +71,7 @@ export function SceneOrderEditor({ draft, refresh, close }: { draft: Draft; refr
     setBusy(true);
     setError('');
     try {
-      await masterRequest(masterPartyApi + '/scenes/order', { run: draft.run, previousIds: originalIds, sceneIds: ids });
+      await saveOrder(originalIds, ids);
       await refresh();
       close();
     } catch (reason) {
@@ -80,33 +86,33 @@ export function SceneOrderEditor({ draft, refresh, close }: { draft: Draft; refr
   }
 
   return <>
-    <h1>Порядок сцен</h1>
-    <p className="subtitle">Перетаскивайте сцены за ручку или меняйте их местами стрелками.</p>
+    <h1>{title}</h1>
+    <p className="subtitle">{instructions}</p>
     <DndContext sensors={sensors} collisionDetection={closestCenter} autoScroll
       onDragStart={({ active }) => setActiveId(String(active.id))}
       onDragEnd={finishDrag} onDragCancel={() => setActiveId(null)}
       accessibility={{
         screenReaderInstructions: {
-          draggable: 'Нажмите пробел, чтобы взять сцену. Используйте стрелки вверх и вниз для перемещения, пробел для завершения и Escape для отмены.'
+          draggable: 'Нажмите пробел, чтобы взять ' + noun + '. Используйте стрелки вверх и вниз для перемещения, пробел для завершения и Escape для отмены.'
         },
         announcements: {
-          onDragStart: ({ active }) => 'Выбрана сцена «' + sceneName(active.id) + '».',
-          onDragOver: ({ active, over }) => over ? 'Сцена «' + sceneName(active.id) + '», позиция ' + (ids.indexOf(String(over.id)) + 1) + '.' : undefined,
-          onDragEnd: ({ active, over }) => over ? 'Сцена «' + sceneName(active.id) + '» перемещена.' : 'Перемещение отменено.',
+          onDragStart: ({ active }) => 'Выбрано «' + itemName(active.id) + '».',
+          onDragOver: ({ active, over }) => over ? '«' + itemName(active.id) + '», позиция ' + (ids.indexOf(String(over.id)) + 1) + '.' : undefined,
+          onDragEnd: ({ active, over }) => over ? '«' + itemName(active.id) + '» перемещено.' : 'Перемещение отменено.',
           onDragCancel: () => 'Перемещение отменено.'
         }
       }}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ol className="scene-order-list">{ids.map((id, index) => <SortableScene key={id} scene={sceneById.get(id)!}
+        <ol className="order-list">{ids.map((id, index) => <SortableRow key={id} noun={noun} item={itemById.get(id)!}
           index={index} count={ids.length} busy={busy || conflict} dragging={Boolean(activeId)} move={move} />)}</ol>
       </SortableContext>
-      {createPortal(<DragOverlay>{activeId && <div className="scene-order-row scene-order-overlay" aria-hidden="true">
-        <GripVertical /><span className="scene-order-name">{sceneName(activeId)}</span>
+      {createPortal(<DragOverlay>{activeId && <div className="order-row order-overlay" aria-hidden="true">
+        <GripVertical /><span className="order-name">{itemName(activeId)}</span>
       </div>}</DragOverlay>, document.body)}
     </DndContext>
     {error && <Message>{error}</Message>}
     {conflict && <p className="subtitle">Отмените изменения и заново откройте редактор порядка.</p>}
-    <div className="scene-order-actions">
+    <div className="order-actions">
       <Button onClick={save} disabled={busy || conflict || Boolean(activeId) || sameOrder(ids, originalIds)}>
         {busy ? 'Сохраняем…' : 'Сохранить порядок'}
       </Button>
