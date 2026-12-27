@@ -3,18 +3,18 @@ import type { CSSProperties } from 'react';
 import { entryKey, entryTitle, type Card } from '@/entities/game';
 import { Item } from '@/shared/ui';
 
-const memoryTypes = {
-  free: { Icon: BookText },
-  item: { label: 'Предмет', Icon: Box },
-  music: { label: 'Музыка', Icon: Music2 },
-  scene: { Icon: Clapperboard },
-  confirmation: { label: 'Событие', Icon: MessageCircleQuestion },
+const memoryIcons = {
+  free: BookText,
+  item: Box,
+  music: Music2,
+  scene: Clapperboard,
+  confirmation: MessageCircleQuestion,
 };
 
 export function PlayerCardPage({ card, openingLocked, onWait }: {
   card: Exclude<Card, { status: 'waiting' }>; openingLocked: boolean; onWait: (key: string) => void;
 }) {
-  const counts = { music: 0, confirmation: 0 };
+  let musicCount = 0;
   return <>
     <div className="character-identity">
       <h1 id="character-title" tabIndex={-1}>
@@ -33,10 +33,9 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
         const ready = !available && item.openable && !openingLocked;
         const viewed = available && Boolean(item.viewedAt);
         const StatusIcon = !available ? Lock : viewed ? Check : LockOpen;
-        const { Icon } = memoryTypes[item.kind];
+        const Icon = memoryIcons[item.kind];
         const title = entryTitle(item);
-        const label = item.kind === 'music' || item.kind === 'confirmation'
-          ? memoryTypes[item.kind].label + ' ' + ++counts[item.kind]
+        const label = item.kind === 'music' ? 'Музыка ' + ++musicCount
           : item.kind === 'item' ? '№ ' + item.itemNumber : title;
         const status = ready ? 'Можно открыть' : !available ? 'Закрыто' : viewed ? 'Прочитано' : 'Доступно, не прочитано';
         const accessibleName = label === title || !item.name ? label : label + '. ' + title;
