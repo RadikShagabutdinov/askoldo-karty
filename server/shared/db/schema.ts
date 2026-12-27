@@ -57,6 +57,7 @@ export const memories = pgTable('memory', {
   traitSlot: integer('trait_slot'),
   itemNumber: text('item_number'),
   pinHash: text('pin_hash'),
+  pinBox: text('pin_box'),
   openedAt: timestamp('opened_at', { withTimezone: true }),
   playerOpenedAt: timestamp('player_opened_at', { withTimezone: true }),
   viewedAt: timestamp('viewed_at', { withTimezone: true }),
@@ -67,7 +68,7 @@ export const memories = pgTable('memory', {
   unique('memory_character_trait').on(t.characterId, t.traitSlot),
   check('memory_music_fields', sql`(${t.kind} = 'music' and ${t.traitSlot} is not null and ${t.traitSlot} in (1, 2)) or
     (${t.kind} <> 'music' and ${t.traitSlot} is null and ${t.trackUrl} is null and ${t.audioFile} is null)`),
-  check('memory_item_fields', sql`(${t.kind} in ('free', 'music', 'confirmation') and ${t.itemNumber} is null and ${t.pinHash} is null) or
+  check('memory_item_fields', sql`(${t.kind} in ('free', 'music', 'confirmation') and ${t.itemNumber} is null and ${t.pinHash} is null and ${t.pinBox} is null) or
     (${t.kind} = 'item' and ${t.itemNumber} is not null and ${t.pinHash} is not null)`),
   check('memory_confirmation_fields', sql`(${t.kind} in ('music', 'confirmation') and length(trim(${t.confirmationPrompt})) > 0) or
     (${t.kind} not in ('music', 'confirmation') and ${t.confirmationPrompt} = '')`)

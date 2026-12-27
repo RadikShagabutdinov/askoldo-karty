@@ -109,6 +109,7 @@ h2, legend { margin: 0; font: 600 1.25rem/1.25 var(--font-game); letter-spacing:
 section { margin-top: 1.7rem; }
 .section-head { margin-bottom: .6rem; }
 .subtitle, small { color: var(--soft); }
+.saved-pin { margin: 0; overflow-wrap: anywhere; }
 .player-code-row {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .75rem;
   margin-top: .5rem;

@@ -22,7 +22,7 @@ export function characterEntries(draft: Draft, characterId: string): EditableEnt
     })),
     ...draft.members.filter(member => member.characterId === characterId).map(member => {
       const scene = draft.scenes.find(scene => scene.id === member.sceneId)!;
-      return { ...member, id: scene.id, source: 'scene' as const, kind: 'scene' as const, itemNumber: null, name: scene.name };
+      return { ...member, id: scene.id, source: 'scene' as const, kind: 'scene' as const, itemNumber: null, pin: null, name: scene.name };
     })
   ].sort((a, b) => a.position - b.position);
 }

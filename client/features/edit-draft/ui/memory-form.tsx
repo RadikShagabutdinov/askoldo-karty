@@ -67,8 +67,11 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
       </>}
       {kind === 'item' && <>
         <Field label="Номер предмета" name="itemNumber" defaultValue={original?.itemNumber ?? ''} required pattern="[0-9]+" inputMode="numeric" maxLength={32} />
-        <PinField autoComplete="new-password" required={original?.kind !== 'item'} />
-        {original?.kind === 'item' && <small>Оставьте PIN пустым, чтобы сохранить прежний.</small>}
+        {original?.kind === 'item' && <p className="saved-pin">{original.pin
+          ? <>Сохранённый PIN <strong>{original.pin}</strong></>
+          : 'Чтобы видеть PIN, введите его с наклейки и сохраните воспоминание.'}</p>}
+        <PinField autoComplete="off" required={original?.kind !== 'item'} />
+        {original?.kind === 'item' && <small>Оставьте поле пустым, чтобы сохранить прежний PIN.</small>}
       </>}
       {requiresConfirmation(kind) && <Area key={kind} label="Сообщение для подтверждения события" name="confirmationPrompt"
         defaultValue={confirmationPrompt} required placeholder={kind === 'music' ? musicPrompt : 'Ты почувствовал запах кофе?'} />}

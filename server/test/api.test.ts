@@ -83,6 +83,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
       const existingCompletion = 'Прежнее настраиваемое сообщение о завершении.';
       await connection`update party set completion_message = ${existingCompletion} where id = ${existing.id}`;
       await migrate(db, { migrationsFolder: './drizzle' });
+      const [legacyPin] = await connection`select pin_hash, pin_box from memory where id = ${openedItem}`;
+      assert.deepEqual(legacyPin, { pin_hash: 'old-hash', pin_box: null });
       assert.deepEqual(await connection`select id, confirmation_prompt from memory order by id`, migratedSongs);
       const [messages] = await connection`select completion_message, opening_wait_message from party where id = ${existing.id}`;
       assert.deepEqual(messages, { completion_message: existingCompletion, opening_wait_message: defaultWaitMessage });
@@ -290,7 +292,29 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await request(closeScene, 409, { run: 1, version: 1 }, masterCookie);
     await request(draft + '/scenes/' + scene + '/participants/' + person + '/quality', 409,
       { run: 1, version: 1, sceneVersion: 1, quality: 'Доверие' }, masterCookie);
-    assert.doesNotMatch(JSON.stringify(json), /partyId|codeHash|codeBox|pinHash|pinAttempts|pinWindowStart/);
+    assert.equal(json.memories.find((memory: { id: string }) => memory.id === item).pin, pin);
+    assert.doesNotMatch(JSON.stringify(json), /partyId|codeHash|codeBox|pinHash|pinBox|pinAttempts|pinWindowStart/);
+  });
+
+  await t.test('Мастер видит PIN предмета после сохранения и смены способа открытия', async () => {
+    const memories = draft + '/characters/' + person + '/memories';
+    const id = randomUUID();
+    const save = (version: number, value: string, kind = 'item') => request(memories, 200,
+      { id, run: 1, version, kind, name: 'Книга', itemNumber: '10', pin: value, hint: '', body: '' }, masterCookie);
+    const read = async () => (await request(draft, 200, undefined, masterCookie)).json.memories
+      .find((memory: { id: string }) => memory.id === id).pin;
+    await save(0, '0005');
+    assert.equal(await read(), '0005');
+    const [stored] = await connection`select pin_box, pin_hash from memory where id = ${id}`;
+    assert.ok(stored.pin_box && stored.pin_box !== '0005');
+    await save(1, '');
+    assert.equal(await read(), '0005');
+    assert.deepEqual((await connection`select pin_box, pin_hash from memory where id = ${id}`)[0], stored);
+    await save(2, '0088');
+    assert.equal(await read(), '0088');
+    await save(3, '', 'free');
+    assert.equal(await read(), null);
+    await request(memories + '/' + id + '/delete', 200, { run: 1, version: 4 }, masterCookie);
   });
 
   await t.test('Сеансы игроков, состояние ожидания и изоляция', async () => {

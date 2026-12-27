@@ -5,7 +5,7 @@ import { ActionLink, OrderEditor, Row } from '@/shared/ui';
 function entryType(entry: EditableEntry) {
   switch (entry.kind) {
     case 'free': return 'Свободное';
-    case 'item': return 'Предмет № ' + entry.itemNumber;
+    case 'item': return 'Предмет № ' + entry.itemNumber + ' · ' + (entry.pin ? 'PIN ' + entry.pin : 'PIN недоступен');
     case 'music': return 'Музыкальное';
     case 'confirmation': return 'По подтверждению игрока';
     case 'scene': return 'Сценическое';

@@ -4,11 +4,22 @@ import { introductionLocked, memoryOrder, nextMemoryOpenAt, openingTimes } from 
 import { memoryComplete } from '@server/shared/db/memory-completion';
 import { missing } from './party-records';
 import { characterQualities } from './character-qualities';
+import { revealCode } from '@server/shared/codes';
 
 const { codeHash, codeBox, partyId: characterParty, completionMessageRead, lastMemoryOpenedAt, pauseEndsAt, ...characterFields } = getTableColumns(characters);
 const { pinHash, pinAttempts, pinWindowStart, ...memoryFields } = getTableColumns(memories);
 const { partyId: sceneParty, ...sceneFields } = getTableColumns(scenes);
 const { partyId: memberParty, ...memberFields } = getTableColumns(sceneMembers);
+
+function readItemPin(id: string, box: string | null) {
+  if (!box) return null;
+  try {
+    return revealCode(box, 'item:' + id);
+  } catch {
+    // A missing key or damaged copy must not prevent the master from opening the party.
+    return null;
+  }
+}
 
 export function readParty(id: string) {
   return db.transaction(async tx => {
@@ -31,10 +42,11 @@ export function readParty(id: string) {
     const orders = new Map(people.map(person => [person.id, memoryOrder(person,
       entries.filter(entry => entry.characterId === person.id),
       members.filter(member => member.characterId === person.id), openScenes, locked)]));
-    const entriesWithAccess = entries.map(memory => {
+    const entriesWithAccess = entries.map(({ pinBox, ...memory }) => {
       const order = orders.get(memory.characterId)!;
       const base = memory.id === order.baseId;
-      return { ...memory, available: base || (!locked && Boolean(memory.playerOpenedAt)), openable: order.ready.has('memory/' + memory.id) };
+      return { ...memory, pin: readItemPin(memory.id, pinBox),
+        available: base || (!locked && Boolean(memory.playerOpenedAt)), openable: order.ready.has('memory/' + memory.id) };
     });
     const assigned = new Map<string, typeof members>();
     for (const member of members) {
