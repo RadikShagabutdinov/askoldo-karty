@@ -41,7 +41,7 @@ export function readCard(partyId: string, token: string) {
     return {
       status: locked ? 'intro' : 'started', run: person.run, number: person.number,
       openingWaitMessage: person.openingWaitMessage,
-      nextOpenAt: nextMemoryOpenAt(person.lastMemoryOpenedAt, serverNow.getTime()), serverNow,
+      nextOpenAt: nextMemoryOpenAt(person, serverNow.getTime()), serverNow,
       completionNotice: !locked && person.memoryComplete ? { message: person.completionMessage, read: person.completionMessageRead } : null,
       qualities: characterQualities(person, assigned.map(({ id, quality }) => ({ sceneId: id, quality }))),
       entries: [

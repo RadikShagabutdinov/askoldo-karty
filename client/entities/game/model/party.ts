@@ -5,7 +5,7 @@ export type Party = { name: string; startedAt: string | null };
 export type Scene = { id: string; name: string; position: number; version: number; openedAt: string | null };
 export type Member = { characterId: string; sceneId: string; imageFile: string | null; hint: string; body: string; quality: string; version: number;
   viewedAt: string | null; available: boolean; position: number; openable: boolean };
-export type Draft = Party & { introductionLocked: boolean; run: number; completionMessage: string; openingWaitMessage: string;
+export type Draft = Party & { serverNow: string; introductionLocked: boolean; run: number; completionMessage: string; openingWaitMessage: string;
   people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };
 
 export type CompletionMessage = { message: string; read: boolean };

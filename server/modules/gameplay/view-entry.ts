@@ -14,7 +14,7 @@ export function viewEntry(partyId: string, token: string, id: string,
     const [person] = await playerCharacterQuery(tx, token, partyId);
     if (!person) throw new ApiError(401, 'Войдите в партию.');
     requireRun(person.run, run);
-    const lastOpened = await lockPlayerOpening(tx, person.id);
+    const { lastMemoryOpenedAt } = await lockPlayerOpening(tx, person.id);
     const access = await memoryAccess(tx, person);
 
     if (kind === 'scene') {
@@ -43,7 +43,7 @@ export function viewEntry(partyId: string, token: string, id: string,
     const [viewed] = await tx.update(memories).set({ viewedAt: sql`coalesce(${memories.viewedAt}, clock_timestamp())`,
       ...(firstBaseView && { playerOpenedAt: sql`coalesce(${memories.playerOpenedAt}, clock_timestamp())` }) }).where(scope)
       .returning({ viewedAt: memories.viewedAt });
-    if (firstBaseView && !lastOpened) {
+    if (firstBaseView && !lastMemoryOpenedAt) {
       await recordPlayerOpening(tx, person.id, viewed.viewedAt!);
     }
   });

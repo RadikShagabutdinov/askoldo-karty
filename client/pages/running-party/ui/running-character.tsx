@@ -3,6 +3,7 @@ import { CircleCheck } from 'lucide-react';
 import type { Character, Draft, EditableEntry } from '@/entities/game';
 import { MemoryEditor } from '@/features/edit-live-memory';
 import { PlayerCode } from '@/features/reveal-player-code';
+import { PlayerPause } from '@/features/player-pause';
 import { partyPath } from '@/shared/navigation';
 import { ActionLink, Back } from '@/shared/ui';
 
@@ -23,6 +24,7 @@ export function RunningCharacter({ draft, person, entry, refresh }: {
     {person.memoryComplete && <p className="completion-status"><CircleCheck aria-hidden="true" />Вся память открыта</p>}
     <ActionLink href={'#' + path + '/edit'}>Изменить карточку</ActionLink>
     <PlayerCode key={person.id + '/' + person.version} person={person} />
+    <PlayerPause key={draft.run + '/' + person.id} person={person} run={draft.run} serverNow={draft.serverNow} refresh={refresh} />
     <CharacterMemories draft={draft} person={person} />
   </>;
 }

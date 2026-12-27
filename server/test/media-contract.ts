@@ -402,8 +402,10 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   assert.deepEqual(await repeatedReset.json(), { run: nextRun });
   const waiting = await draft();
   assert.deepEqual(waiting, {
-    ...beforeReset, startedAt: null, run: nextRun, introductionLocked: true,
-    people: beforeReset.people.map((person: { nextBaseId: string | null }) => ({ ...person, memoryComplete: false, baseFixed: false, baseId: person.nextBaseId })),
+    ...beforeReset, serverNow: waiting.serverNow, startedAt: null, run: nextRun, introductionLocked: true,
+    people: beforeReset.people.map((person: { nextBaseId: string | null }) => ({
+      ...person, nextOpenAt: null, memoryComplete: false, baseFixed: false, baseId: person.nextBaseId
+    })),
     memories: beforeReset.memories.map((m: Entry) => ({ ...m, openedAt: null, playerOpenedAt: null, viewedAt: null, openable: false,
       available: beforeReset.memories.find((candidate: Entry) => candidate.characterId === m.characterId && candidate.kind === 'free')?.id === m.id })),
     scenes: beforeReset.scenes.map((s: { id: string }) => ({ ...s, openedAt: null })),

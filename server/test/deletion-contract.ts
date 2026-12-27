@@ -47,7 +47,10 @@ export async function checkDeletionContract(app: Pick<ReturnType<typeof createAp
     return response;
   }
 
-  const draft = async (): Promise<Draft> => (await request(admin, 200)).json();
+  const draft = async (): Promise<Draft> => {
+    const { serverNow, ...state } = await (await request(admin, 200)).json();
+    return state;
+  };
   const card = async (cookie: string) => (await request(player + '/card', 200, undefined, cookie)).json();
   const login = async (number: string) => (await request(player + '/login', 204, { number, code }, ''))
     .headers.get('set-cookie')!.split(';')[0];

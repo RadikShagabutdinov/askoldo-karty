@@ -33,6 +33,7 @@ export const characters = pgTable('character', {
   codeBox: text('code_box'),
   completionMessageRead: boolean('completion_message_read').notNull().default(false),
   lastMemoryOpenedAt: timestamp('last_memory_opened_at', { withTimezone: true }),
+  pauseEndsAt: timestamp('pause_ends_at', { withTimezone: true }),
   baseMemoryId: uuid('base_memory_id'),
   baseFixed: boolean('base_fixed').notNull().default(false),
   version: integer().notNull().default(1)

@@ -18,8 +18,14 @@ import { setSceneOpen } from './set-scene-open';
 import { startParty } from './start-party';
 import { acknowledgeCompletion, saveCompletionMessage, saveGameMessages } from './completion-notice';
 import { viewEntry } from './view-entry';
+import { shortenPause } from './shorten-pause';
 
 export const masterGameplayRoutes = new Hono<PartyContext>()
+  .post('/characters/:character/pause', async c => {
+    const { run, expectedNextOpenAt, action } = await form(c);
+    return c.json(await shortenPause(c.get('partyId'), uuid(c.req.param('character')), readRun(run),
+      field(expectedNextOpenAt, 'Окончание паузы', true, 32), action));
+  })
   .post('/messages', async c => {
     const { run, openingWaitMessage, completionMessage } = await form(c);
     return c.json(await saveGameMessages(c.get('partyId'), readRun(run), {

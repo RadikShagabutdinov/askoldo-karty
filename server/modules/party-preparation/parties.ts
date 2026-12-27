@@ -1,11 +1,11 @@
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { characters, db, memories, parties, sceneMembers, scenes } from '@server/shared/db';
-import { introductionLocked, memoryOrder } from '@server/shared/db/memory-access';
+import { introductionLocked, memoryOrder, nextMemoryOpenAt, openingTimes } from '@server/shared/db/memory-access';
 import { memoryComplete } from '@server/shared/db/memory-completion';
 import { missing } from './party-records';
 import { characterQualities } from './character-qualities';
 
-const { codeHash, codeBox, partyId: characterParty, completionMessageRead, lastMemoryOpenedAt, ...characterFields } = getTableColumns(characters);
+const { codeHash, codeBox, partyId: characterParty, completionMessageRead, lastMemoryOpenedAt, pauseEndsAt, ...characterFields } = getTableColumns(characters);
 const { pinHash, pinAttempts, pinWindowStart, ...memoryFields } = getTableColumns(memories);
 const { partyId: sceneParty, ...sceneFields } = getTableColumns(scenes);
 const { partyId: memberParty, ...memberFields } = getTableColumns(sceneMembers);
@@ -16,7 +16,7 @@ export function readParty(id: string) {
       completionMessage: parties.completionMessage, openingWaitMessage: parties.openingWaitMessage })
       .from(parties).where(eq(parties.id, id));
     if (!party) missing();
-    const people = await tx.select({ ...characterFields, memoryComplete, hasCode: sql<boolean>`${codeBox} is not null` })
+    const people = await tx.select({ ...characterFields, ...openingTimes, memoryComplete, hasCode: sql<boolean>`${codeBox} is not null` })
       .from(characters).where(eq(characterParty, id))
       .orderBy(sql`length(${characters.number})`, asc(characters.number));
     const entries = await tx.select(memoryFields).from(memories)
@@ -43,7 +43,12 @@ export function readParty(id: string) {
       list.push(member);
       assigned.set(member.characterId, list);
     }
-    return { ...party, introductionLocked: locked, people: people.map(({ trait1, trait2, baseMemoryId, ...person }) => ({ ...person, memoryComplete: !locked && person.memoryComplete,
+    const serverNow = new Date();
+    return { ...party, serverNow, introductionLocked: locked, people: people.map(({
+      trait1, trait2, baseMemoryId, lastMemoryOpenedAt, pauseEndsAt, ...person
+    }) => ({
+      ...person, memoryComplete: !locked && person.memoryComplete,
+      nextOpenAt: party.startedAt ? nextMemoryOpenAt({ lastMemoryOpenedAt, pauseEndsAt }, serverNow.getTime()) : null,
       baseId: orders.get(person.id)!.baseId ?? null, nextBaseId: orders.get(person.id)!.nextBaseId ?? null,
       qualities: characterQualities({ trait1, trait2 }, assigned.get(person.id) ?? [])
     })), memories: entriesWithAccess, scenes: sceneList,

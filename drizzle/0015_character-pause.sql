@@ -1,0 +1,1 @@
+ALTER TABLE "character" ADD COLUMN "pause_ends_at" timestamp with time zone;

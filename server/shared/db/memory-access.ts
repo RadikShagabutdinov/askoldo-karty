@@ -9,10 +9,15 @@ export function introductionLocked(startedAt: Date | null) {
   return !startedAt || Date.now() < startedAt.getTime() + introductionMs;
 }
 
-export function nextMemoryOpenAt(lastOpenedAt: Date | null, now = Date.now()) {
-  if (!lastOpenedAt) return null;
-  const next = lastOpenedAt.getTime() + openingIntervalMs;
-  return now < next ? new Date(next) : null;
+export const openingTimes = {
+  lastMemoryOpenedAt: characters.lastMemoryOpenedAt,
+  pauseEndsAt: characters.pauseEndsAt
+};
+
+export function nextMemoryOpenAt(person: Pick<typeof characters.$inferSelect, keyof typeof openingTimes>, now: number) {
+  if (!person.lastMemoryOpenedAt) return null;
+  const next = person.pauseEndsAt ?? new Date(person.lastMemoryOpenedAt.getTime() + openingIntervalMs);
+  return now < next.getTime() ? next : null;
 }
 
 type Base = Pick<typeof characters.$inferSelect, 'baseMemoryId' | 'baseFixed'>;
