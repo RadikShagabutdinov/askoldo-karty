@@ -3,20 +3,14 @@ import { characters, memories, sceneMembers, scenes } from './schema';
 import type { Transaction } from './index';
 
 const introductionMs = 10 * 60 * 1000;
-const openingIntervalMs = 5 * 60 * 1000;
 
 export function introductionLocked(startedAt: Date | null) {
   return !startedAt || Date.now() < startedAt.getTime() + introductionMs;
 }
 
-export const openingTimes = {
-  lastMemoryOpenedAt: characters.lastMemoryOpenedAt,
-  pauseEndsAt: characters.pauseEndsAt
-};
-
-export function nextMemoryOpenAt(person: Pick<typeof characters.$inferSelect, keyof typeof openingTimes>, now: number) {
-  if (!person.lastMemoryOpenedAt) return null;
-  const next = person.pauseEndsAt ?? new Date(person.lastMemoryOpenedAt.getTime() + openingIntervalMs);
+export function nextMemoryOpenAt(lastOpened: Date | null, pauseMinutes: number, now: number) {
+  if (!lastOpened || !pauseMinutes) return null;
+  const next = new Date(lastOpened.getTime() + pauseMinutes * 60_000);
   return now < next.getTime() ? next : null;
 }
 

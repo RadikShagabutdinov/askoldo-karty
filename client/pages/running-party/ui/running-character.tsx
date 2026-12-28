@@ -24,7 +24,7 @@ export function RunningCharacter({ draft, person, entry, refresh }: {
     {person.memoryComplete && <p className="completion-status"><CircleCheck aria-hidden="true" />Вся память открыта</p>}
     <ActionLink href={'#' + path + '/edit'}>Изменить карточку</ActionLink>
     <PlayerCode key={person.id + '/' + person.version} person={person} />
-    <PlayerPause key={draft.run + '/' + person.id} person={person} run={draft.run} serverNow={draft.serverNow} refresh={refresh} />
+    <PlayerPause nextOpenAt={person.nextOpenAt} serverNow={draft.serverNow} />
     <CharacterMemories draft={draft} person={person} />
   </>;
 }

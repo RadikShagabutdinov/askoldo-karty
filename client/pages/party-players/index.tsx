@@ -1,16 +1,18 @@
 import { CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { Draft } from '@/entities/game';
+import { PartyPause } from '@/features/party-pause';
 import { partyPath } from '@/shared/navigation';
 import { ActionLink, Field, Row } from '@/shared/ui';
 
-export function PartyPlayers({ draft }: { draft: Draft }) {
+export function PartyPlayers({ draft, refresh }: { draft: Draft; refresh: () => Promise<void> }) {
   const [filter, setFilter] = useState('');
   const needle = filter.trim();
   const visible = draft.people.filter(person => person.number.includes(needle));
   const path = partyPath + '/characters';
 
   return <>
+    <PartyPause key={draft.run} run={draft.run} pauseMinutes={draft.pauseMinutes} refresh={refresh} />
     <ActionLink href={'#' + path + '/new'}>Добавить персонажа</ActionLink>
     {draft.people.length > 0
       ? <Field label="Найти по номеру" type="search" inputMode="numeric" value={filter} onChange={e => setFilter(e.target.value)} />

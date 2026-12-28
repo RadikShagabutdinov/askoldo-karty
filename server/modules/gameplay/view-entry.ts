@@ -14,7 +14,7 @@ export function viewEntry(partyId: string, token: string, id: string,
     const [person] = await playerCharacterQuery(tx, token, partyId);
     if (!person) throw new ApiError(401, 'Войдите в партию.');
     requireRun(person.run, run);
-    const { lastMemoryOpenedAt } = await lockPlayerOpening(tx, person.id);
+    const lastMemoryOpenedAt = await lockPlayerOpening(tx, person.id);
     const access = await memoryAccess(tx, person);
 
     if (kind === 'scene') {

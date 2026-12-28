@@ -2,7 +2,6 @@ import { and, eq, gt, isNotNull, lte, sql } from 'drizzle-orm';
 import { verifyCode } from '@server/shared/codes';
 import { characters, db, parties, playerAttempts, playerSessions, type Transaction } from '@server/shared/db';
 import { memoryComplete } from '@server/shared/db/memory-completion';
-import { openingTimes } from '@server/shared/db/memory-access';
 import { ApiError } from '@server/shared/http';
 import { createToken, isSessionToken, sessionSeconds, tokenHash } from './session';
 
@@ -60,7 +59,7 @@ export function playerCharacterQuery(tx: Transaction, token: string, partyId: st
     trait2: characters.trait2, memoryComplete, completionMessageRead: characters.completionMessageRead,
     completionMessage: parties.completionMessage, openingWaitMessage: parties.openingWaitMessage,
     startedAt: parties.startedAt, run: parties.run,
-    ...openingTimes }).from(playerSessions)
+    pauseMinutes: parties.pauseMinutes, lastMemoryOpenedAt: characters.lastMemoryOpenedAt }).from(playerSessions)
     .innerJoin(characters, eq(characters.id, playerSessions.characterId))
     .innerJoin(parties, eq(parties.id, characters.partyId))
     .where(and(eq(playerSessions.tokenHash, tokenHash(token)), eq(parties.id, partyId),

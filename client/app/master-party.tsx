@@ -39,7 +39,7 @@ export function MasterParty({ draft, segments, refresh }: {
     }
     return <PartyMusic draft={draft} refresh={refresh} />;
   }
-  if (group === 'characters' && !id) return <PartyPlayers draft={draft} />;
+  if (group === 'characters' && !id) return <PartyPlayers draft={draft} refresh={refresh} />;
   if (!group || group === 'scenes') {
     if (!id) return <PartyScenes draft={draft} refresh={refresh} />;
     const scene = draft.scenes.find(item => item.id === id);

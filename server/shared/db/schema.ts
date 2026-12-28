@@ -17,11 +17,15 @@ export const parties = pgTable('party', {
   id: uuid().primaryKey(),
   name: text().notNull(),
   run: integer().notNull().default(1),
+  pauseMinutes: integer('pause_minutes').notNull().default(5),
   completionMessage: text('completion_message').notNull().default('Вы восстановили всю свою память! Все воспоминания и события вашего персонажа открыты.'),
   openingWaitMessage: text('opening_wait_message').notNull().default('Кажется, твоя память ещё не работает так быстро. Сейчас ты не можешь вспомнить этот момент. Попробуй чуть позже.'),
   startedAt: timestamp('started_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
-}, () => [uniqueIndex('single_party').on(sql`(true)`)]);
+}, table => [
+  uniqueIndex('single_party').on(sql`(true)`),
+  check('party_pause_minutes', sql`${table.pauseMinutes} between 0 and 60`)
+]);
 
 export const characters = pgTable('character', {
   id: uuid().primaryKey(),
@@ -33,7 +37,6 @@ export const characters = pgTable('character', {
   codeBox: text('code_box'),
   completionMessageRead: boolean('completion_message_read').notNull().default(false),
   lastMemoryOpenedAt: timestamp('last_memory_opened_at', { withTimezone: true }),
-  pauseEndsAt: timestamp('pause_ends_at', { withTimezone: true }),
   baseMemoryId: uuid('base_memory_id'),
   baseFixed: boolean('base_fixed').notNull().default(false),
   version: integer().notNull().default(1)

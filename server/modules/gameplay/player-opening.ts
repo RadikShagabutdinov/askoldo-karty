@@ -1,20 +1,20 @@
 import { eq } from 'drizzle-orm';
 import { characters, type Transaction } from '@server/shared/db';
-import { introductionLocked, nextMemoryOpenAt, openingTimes } from '@server/shared/db/memory-access';
+import { introductionLocked, nextMemoryOpenAt } from '@server/shared/db/memory-access';
 import { ApiError } from '@server/shared/http';
 
 export async function lockPlayerOpening(tx: Transaction, characterId: string) {
-  const [person] = await tx.select(openingTimes)
+  const [person] = await tx.select({ lastMemoryOpenedAt: characters.lastMemoryOpenedAt })
     .from(characters).where(eq(characters.id, characterId)).for('update');
   if (!person) throw new ApiError(401, 'Войдите в партию.');
-  return person;
+  return person.lastMemoryOpenedAt;
 }
 
-export function requireOpeningAvailable(person: { startedAt: Date | null; openingWaitMessage: string },
-  times: Parameters<typeof nextMemoryOpenAt>[0] | null) {
+export function requireOpeningAvailable(person: { startedAt: Date | null; openingWaitMessage: string; pauseMinutes: number },
+  lastOpened: Date | null) {
   if (introductionLocked(person.startedAt)) throw new ApiError(409, person.openingWaitMessage, undefined, 'memory_wait');
   const now = new Date();
-  const next = times && nextMemoryOpenAt(times, now.getTime());
+  const next = nextMemoryOpenAt(lastOpened, person.pauseMinutes, now.getTime());
   if (next) throw new ApiError(409, person.openingWaitMessage,
     Math.ceil((next.getTime() - now.getTime()) / 1000), 'memory_wait');
   return now;
@@ -26,5 +26,5 @@ export function requireTurn(access: { locked: boolean; ready: Set<string> }, key
 }
 
 export async function recordPlayerOpening(tx: Transaction, characterId: string, openedAt: Date) {
-  await tx.update(characters).set({ lastMemoryOpenedAt: openedAt, pauseEndsAt: null }).where(eq(characters.id, characterId));
+  await tx.update(characters).set({ lastMemoryOpenedAt: openedAt }).where(eq(characters.id, characterId));
 }
