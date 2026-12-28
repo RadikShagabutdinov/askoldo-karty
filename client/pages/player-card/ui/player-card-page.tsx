@@ -36,11 +36,12 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
         const Icon = memoryIcons[item.kind];
         const title = entryTitle(item);
         if (item.kind === 'music') musicCount++;
+        const itemNumber = item.kind === 'item' ? '№ ' + item.itemNumber : '';
         const label = item.kind === 'music' ? item.hint.trim() || 'Музыка ' + musicCount
-          : item.kind === 'item' ? '№ ' + item.itemNumber : title;
+          : item.kind === 'item' ? item.name : title;
         const status = ready ? 'Можно открыть' : !available ? 'Закрыто' : viewed ? 'Прочитано' : 'Доступно, не прочитано';
-        const accessibleName = label === title || !item.name || (item.kind === 'music' && !available)
-          ? label : label + '. ' + title;
+        const accessibleName = item.kind === 'music' && available && label !== title
+          ? label + '. ' + title : [itemNumber, label].filter(Boolean).join('. ');
         return <li key={key}>
           <Item className="memory-tile glass-surface" data-locked={!available} data-ready={ready} asChild>
             <a id={'memory-' + key} href={'#entry/' + key} aria-label={accessibleName + '. ' + status} onClick={event => {
@@ -52,7 +53,10 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
                 <Icon className="memory-type-icon" />
                 <StatusIcon className="memory-tile-status" />
               </span>
-              <span className="memory-tile-label">{label}</span>
+              <span>
+                {itemNumber}
+                {label && <span className="memory-tile-label">{label}</span>}
+              </span>
             </a>
           </Item>
         </li>;
