@@ -37,11 +37,10 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
         const title = entryTitle(item);
         if (item.kind === 'music') musicCount++;
         const itemNumber = item.kind === 'item' ? '№ ' + item.itemNumber : '';
-        const label = item.kind === 'music' ? item.hint.trim() || 'Музыка ' + musicCount
+        const label = item.kind === 'music' && card.status === 'intro' ? 'Музыка ' + musicCount
           : item.kind === 'item' ? item.name : title;
         const status = ready ? 'Можно открыть' : !available ? 'Закрыто' : viewed ? 'Прочитано' : 'Доступно, не прочитано';
-        const accessibleName = item.kind === 'music' && available && label !== title
-          ? label + '. ' + title : [itemNumber, label].filter(Boolean).join('. ');
+        const accessibleName = [itemNumber, label].filter(Boolean).join('. ');
         return <li key={key}>
           <Item className="memory-tile glass-surface" data-locked={!available} data-ready={ready} asChild>
             <a id={'memory-' + key} href={'#entry/' + key} aria-label={accessibleName + '. ' + status} onClick={event => {

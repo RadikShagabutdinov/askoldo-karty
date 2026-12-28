@@ -162,6 +162,7 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   assert.equal(closedItem.image, undefined);
   await request(player + '/memories/' + first.id + '/open', 404, cookies[0], { run, pin: '2468' });
   const ready = (await card(cookies[0])).entries.find((m: Entry) => m.id === first.id);
+  assert.equal(ready.name, first.name);
   assert.equal(ready.body, undefined);
   assert.equal(ready.openable, true);
   assert.equal(ready.confirmationPrompt, musicPrompt);
@@ -306,10 +307,10 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   const secondSongOpen = admin + '/music/' + otherSong + '/open';
   await request(memoryPath(0), 200, master, { ...first, id: otherSong, version: 1, name: 'Секретная песня', traitSlot: 2 });
   await request(secondSongOpen, 409, master, { run, version: 1 });
-  const hiddenSong = (await card(cookies[0])).entries.find((entry: Entry) => entry.id === otherSong);
-  assert.equal(hiddenSong.name, 'Музыка · 2');
-  assert.equal(hiddenSong.body, undefined);
-  assert.equal(hiddenSong.confirmationPrompt, undefined);
+  const lockedSong = (await card(cookies[0])).entries.find((entry: Entry) => entry.id === otherSong);
+  assert.equal(lockedSong.name, 'Секретная песня');
+  assert.equal(lockedSong.body, undefined);
+  assert.equal(lockedSong.confirmationPrompt, undefined);
   await request(playerOpen('music', otherSong), 409, cookies[0], { run, version: 2, confirmed: true });
   assert.equal((await card(cookies[0])).completionNotice, null);
   await request(secondSongOpen, 200, master, { run, version: 2 });

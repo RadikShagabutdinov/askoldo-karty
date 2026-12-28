@@ -14,7 +14,7 @@ export function readCard(partyId: string, token: string) {
       id: memories.id, kind: memories.kind, position: memories.position,
       name: sql<string>`case
         when ${memories.kind} = 'item' and ${locked} then ''
-        when ${memories.kind} = 'music' and not (${memoryAvailable}) then 'Музыка · ' || ${memories.traitSlot}
+        when ${memories.kind} = 'music' and ${locked} then 'Музыка · ' || ${memories.traitSlot}
         else ${memories.name} end`,
       hint: sql<string>`case when ${locked} and not (${memoryAvailable}) then '' else ${memories.hint} end`,
       confirmationPrompt: sql<string | null>`case when not ${locked} and
