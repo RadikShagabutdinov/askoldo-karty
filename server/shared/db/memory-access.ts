@@ -25,19 +25,24 @@ type Memory = Pick<typeof memories.$inferSelect, 'id' | 'kind' | 'position' | 'o
 type Member = Pick<typeof sceneMembers.$inferSelect, 'sceneId' | 'position' | 'openedAt'>;
 
 export function memoryOrder(person: Base, entries: Memory[], members: Member[], openScenes: Set<string>, locked: boolean) {
-  const firstFree = entries.filter(entry => entry.kind === 'free').sort((a, b) => a.position - b.position)[0];
+  const ordered = [...entries].sort((a, b) => a.position - b.position);
+  const firstFree = ordered.find(entry => entry.kind === 'free');
   const baseId = person.baseFixed ? person.baseMemoryId : firstFree?.id;
-  const candidates = [
-    ...entries.filter(entry => entry.id !== baseId && !entry.playerOpenedAt && (entry.kind !== 'music' || entry.openedAt))
-      .map(entry => ({ key: 'memory/' + entry.id, position: entry.position })),
-    ...members.filter(member => !member.openedAt && openScenes.has(member.sceneId))
-      .map(member => ({ key: 'scene/' + member.sceneId, position: member.position }))
-  ].sort((a, b) => a.position - b.position);
-  const eligible = locked ? [] : candidates.map(entry => entry.key);
-  return {
-    baseId, nextBaseId: firstFree?.id,
-    ready: new Set(eligible.slice(0, 3)), queued: new Set(eligible.slice(3))
-  };
+  const ready = new Set<string>();
+  const queued = new Set<string>();
+  if (locked) return { baseId, nextBaseId: firstFree?.id, ready, queued };
+
+  const unopened = ordered.filter(entry => entry.id !== baseId && !entry.playerOpenedAt);
+  const queue = unopened.filter(entry => entry.kind !== 'music');
+  for (const entry of queue.slice(0, 3)) ready.add('memory/' + entry.id);
+  for (const entry of queue.slice(3)) queued.add('memory/' + entry.id);
+  for (const entry of unopened) {
+    if (entry.kind === 'music' && entry.openedAt) ready.add('memory/' + entry.id);
+  }
+  for (const member of members) {
+    if (!member.openedAt && openScenes.has(member.sceneId)) ready.add('scene/' + member.sceneId);
+  }
+  return { baseId, nextBaseId: firstFree?.id, ready, queued };
 }
 
 export async function memoryAccess(tx: Transaction, person: { id: string; startedAt: Date | null }) {

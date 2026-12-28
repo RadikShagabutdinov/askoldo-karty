@@ -911,7 +911,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await checkDeletionContract(app, masterCookie);
   });
 
-  await t.test('Порядок персонажа, фиксация старта и три доступных открытия', async () => {
+  await t.test('Порядок персонажа, фиксация старта, музыка и сцены вне тройки', async () => {
     const { run } = await readDraft();
     const owner = randomUUID(), neighbor = randomUUID();
     const path = draft + '/characters/' + owner + '/memories';
@@ -927,6 +927,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     const ids = (state: { entries: Entry[] }, filter: (entry: Entry) => boolean) => state.entries.filter(filter).map(entry => entry.id);
     const visible = (state: { entries: Entry[] }) => ids(state, entry => entry.body !== undefined);
     const ready = (state: { entries: Entry[] }) => ids(state, entry => entry.openable);
+    const openRequest = (kind: string, id: string, version: number, status: number) =>
+      request(openEntryPath(kind, id), status, { run, version, confirmed: true }, cookie);
     const create = async (kind: string, name: string, fields: object = {}, url = path) => {
       const id = randomUUID();
       await post(url, { id, version: 0, kind, name, body: name, hint: 'Подсказка', pin: '', ...fields });
@@ -970,6 +972,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await post(draft + '/start', {});
     await post(otherPath + '/order', change([shared, second, otherBase, otherNext], [otherNext, shared, otherBase, second]));
     assert.deepEqual(visible(await card(otherPlayer)), [otherBase]);
+    await openRequest('scene', shared, 1, 409);
+    await openRequest('music', song, 1, 409);
     await post(sceneOpenPath(shared), { version: 1 });
     await post(draft + '/music/' + song + '/open', { version: 1 });
     assert.deepEqual(ready(await card()), []);
@@ -996,28 +1000,55 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     await post(pause, clear);
     assert.equal((await card()).nextOpenAt, null);
     await request(openEntryPath('free', first), 409, { run, version: 1 }, cookie);
+    await openRequest('scene', shared, 2, 409);
+    await openRequest('music', song, 1, 409);
     assert.equal((await card()).status, 'intro');
     await connection`update party set started_at = clock_timestamp() - interval '10 minutes'`;
     await finishInterval(neighbor);
     const qualified = await card();
-    assert.deepEqual(ready(qualified), [shared, first, song]);
-    assert.deepEqual(ids(qualified, entry => !!entry.queued), [object, event, extra]);
+    assert.deepEqual(ready(qualified), [shared, first, song, object, event]);
+    assert.deepEqual(ids(qualified, entry => !!entry.queued), [extra]);
     assert.deepEqual(ready(await card(otherPlayer)), [otherNext, shared]);
-    const openRequest = (kind: string, id: string, version: number, status: number) =>
-      request(openEntryPath(kind, id), status, { run, version, confirmed: true }, cookie);
     const itemPath = player + '/memories/' + object + '/open';
-    await request(itemPath, 409, { run, pin: '9999' }, cookie);
-    await openRequest('confirmation', event, 1, 409);
     await openRequest('free', extra, 1, 409);
+    const eventLast = [shared, first, song, object, next, second, extra, event];
+    await post(orderPath, change(order, eventLast));
+    await openRequest('confirmation', event, 1, 409);
+    const itemLast = [shared, first, song, event, next, second, extra, object];
+    await post(orderPath, change(eventLast, itemLast));
+    await request(itemPath, 409, { run, pin: '9999' }, cookie);
     const [attempts] = await connection`select pin_attempts from memory where id = ${object}`;
     assert.equal(attempts.pin_attempts, 0);
     const moved = [object, event, extra, song, first, shared, next, second];
-    await post(orderPath, change(order, moved));
-    await openRequest('scene', shared, 2, 409);
-    await openRequest('music', song, 1, 409);
+    await post(orderPath, change(itemLast, moved));
+    const reordered = await card();
+    assert.deepEqual(ready(reordered), [object, event, extra, song, shared]);
+    assert.deepEqual(ids(reordered, entry => !!entry.queued), [first]);
+    assert.ok(reordered.entries.find((entry: Entry) => entry.id === song).confirmationPrompt);
+    const master = await readDraft();
+    assert.equal(master.memories.find((entry: Entry) => entry.id === song).openable, true);
+    assert.equal(master.members.find((entry: { characterId: string; sceneId: string }) =>
+      entry.characterId === owner && entry.sceneId === shared).openable, true);
+    await openRequest('scene', second, 1, 409);
     await request(viewPath('scene', shared), 409, { run, version: 2 }, cookie);
     await request(viewPath('music', song), 409, { run, version: 1 }, cookie);
-    assert.equal((await card()).entries.find((entry: Entry) => entry.id === song).confirmationPrompt, undefined);
+    await request(openEntryPath('music', song), 400, { run, version: 1 }, cookie);
+    await openRequest('scene', shared, 2, 204);
+    const afterScene = await card();
+    assert.ok(afterScene.nextOpenAt);
+    assert.deepEqual(ready(afterScene), [object, event, extra, song]);
+    await openRequest('music', song, 1, 409);
+    assert.deepEqual(ready(await card(otherPlayer)), [otherNext, shared]);
+    await post(draft + '/scenes/' + shared + '/close', { version: 2 });
+    assert.deepEqual(ready(await card(otherPlayer)), [otherNext]);
+    assert.deepEqual(visible(await card()), [next]);
+    await post(pause, { expectedNextOpenAt: afterScene.nextOpenAt, action: 'clear' });
+    await Promise.all([openRequest('music', song, 1, 204), openRequest('music', song, 1, 204)]);
+    const afterSong = await card();
+    assert.ok(afterSong.nextOpenAt);
+    assert.deepEqual(ready(afterSong), [object, event, extra]);
+    assert.deepEqual(ids(afterSong, entry => !!entry.queued), [first]);
+    await finishInterval(owner);
     await request(itemPath, 422, { run, pin: '9999' }, cookie);
     assert.deepEqual(ready(await card()), [object, event, extra]);
     await openRequest('free', extra, 1, 204);
@@ -1025,17 +1056,14 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.ok(Date.parse(fresh.nextOpenAt) - Date.parse(fresh.serverNow) > 295_000);
     await post(pause, clear, 409);
     assert.equal((await card()).nextOpenAt, fresh.nextOpenAt);
-    assert.deepEqual(ready(await card()), [object, event, song]);
+    assert.deepEqual(ready(await card()), [object, event, first]);
     await openRequest('free', extra, 1, 204);
-    await openRequest('music', song, 1, 409);
+    await openRequest('confirmation', event, 1, 409);
     await connection`update character set last_memory_opened_at = clock_timestamp() - interval '4 minutes 50 seconds' where id = ${owner}`;
     const nearlyDone = (await card()).nextOpenAt;
     await post(pause, { expectedNextOpenAt: nearlyDone, action: 'subtract30' });
     assert.equal((await card()).nextOpenAt, null);
     await post(pause, { expectedNextOpenAt: nearlyDone, action: 'clear' }, 409);
-    await Promise.all([openRequest('music', song, 1, 204), openRequest('music', song, 1, 204)]);
-    assert.deepEqual(ready(await card()), [object, event, first]);
-    await finishInterval(owner);
     const openings = await Promise.all([event, first].map(id => app.request(openEntryPath(id === event ? 'confirmation' : 'free', id), {
       method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ run, version: 1, confirmed: true })
