@@ -148,7 +148,7 @@ export async function checkDeletionContract(app: Pick<ReturnType<typeof createAp
   assert.deepEqual(await (await request(deleteAudioPath(survivor, song), 200, params())).json(), { id: song });
   assert.deepEqual((await draft()).memories.find(row => row.id === song),
     { ...beforeAudio, audioFile: null, version: beforeAudio.version + 1 });
-  assert.ok(!mediaFiles().includes(memory(song).audioFile!));
+  assert.ok(mediaFiles().includes(memory(song).audioFile!));
   assert.ok(mediaFiles().includes(memory(song).imageFile!));
   assert.ok(!(await zip()).includes(Buffer.from('99-1 DeleteSong60.wav')));
   assert.ok(hasEntry(await card(survivorCookie), song));
@@ -159,7 +159,7 @@ export async function checkDeletionContract(app: Pick<ReturnType<typeof createAp
     const version = id === song ? 2 : 1;
     assert.deepEqual(await (await request(deleteMemoryPath(survivor, id), 200, params(version))).json(), { id });
     assert.ok(!hasEntry(await card(survivorCookie), id));
-    assert.ok(!filesOf(memory(id)).some(file => mediaFiles().includes(file)));
+    assert.ok(filesOf(memory(id)).every(file => mediaFiles().includes(file)));
     await request(deleteMemoryPath(survivor, id), 404, params(version));
   }
   await request(player + '/images/' + memory(free).imageFile, 404, undefined, survivorCookie);
@@ -174,7 +174,7 @@ export async function checkDeletionContract(app: Pick<ReturnType<typeof createAp
   assert.deepEqual(sceneOrder(afterScene), sceneOrder(before).filter(id => id !== deletedScene));
   assert.ok(!afterScene.members.some(member => member.sceneId === deletedScene));
   for (const cookie of [removedCookie, survivorCookie]) assert.ok(!hasEntry(await card(cookie), deletedScene));
-  for (const owner of [removed, survivor]) assert.ok(!mediaFiles().includes(member(deletedScene, owner).imageFile!));
+  for (const owner of [removed, survivor]) assert.ok(mediaFiles().includes(member(deletedScene, owner).imageFile!));
   await request(deleteScenePath(deletedScene), 404, params());
 
   assert.deepEqual(await (await request(deleteCharacterPath(removed), 200, params())).json(), { id: removed });
@@ -186,12 +186,12 @@ export async function checkDeletionContract(app: Pick<ReturnType<typeof createAp
   for (const id of [shared, individual]) {
     assert.equal(afterPlayer.scenes.find(scene => scene.id === id)!.version,
       afterScene.scenes.find(scene => scene.id === id)!.version + 1);
-    assert.ok(!mediaFiles().includes(member(id, removed).imageFile!));
+    assert.ok(mediaFiles().includes(member(id, removed).imageFile!));
   }
   assert.deepEqual(afterPlayer.members.filter(member => member.sceneId === shared), [member(shared, survivor)]);
   assert.ok(!afterPlayer.members.some(member => member.sceneId === individual));
   assert.ok(mediaFiles().includes(member(shared, survivor).imageFile!));
-  assert.ok(![...filesOf(memory(removedFree)), ...filesOf(memory(removedSong))].some(file => mediaFiles().includes(file)));
+  assert.ok([...filesOf(memory(removedFree)), ...filesOf(memory(removedSong))].every(file => mediaFiles().includes(file)));
   assert.ok(!(await zip()).includes(Buffer.from('98-1 DeletePlayerSong60.wav')));
   assert.ok((await zip()).includes(Buffer.from('99-2 KeepAudio60.wav')));
   for (const cookie of [removedCookie, removedSecondCookie]) await request(player + '/card', 401, undefined, cookie);
@@ -224,11 +224,23 @@ export async function checkDeletionContract(app: Pick<ReturnType<typeof createAp
   assert.ok(started.startedAt);
   const deletionWon = deletionResponse.status === 200;
   assert.equal(started.memories.some(memory => memory.id === fileOnly), !deletionWon);
-  assert.ok(filesOf(memory(fileOnly)).every(file => mediaFiles().includes(file) === !deletionWon));
+  assert.ok(filesOf(memory(fileOnly)).every(file => mediaFiles().includes(file)));
   await request(deleteCharacterPath(survivor), 409, params());
   await request(admin + '/reset', 200, { run });
   run++;
 
   await request(deleteCharacterPath(survivor), 200, params());
   assert.deepEqual(sceneOrder(await draft()), sceneOrder(initial));
+  const { cleanupMedia } = await import('@server/shared/media');
+  const pending = mediaFiles();
+  await cleanupMedia();
+  assert.deepEqual(mediaFiles(), pending);
+  await cleanupMedia(new Date(Date.now() + 25 * 3600_000));
+  const remaining = mediaFiles();
+  for (const memory of before.memories.filter(row => row.characterId === survivor || row.characterId === removed)) {
+    assert.ok(filesOf(memory).every(key => !remaining.includes(key)));
+  }
+  for (const fragment of before.members.filter(row => row.characterId === survivor || row.characterId === removed)) {
+    assert.ok(!remaining.includes(fragment.imageFile!));
+  }
 }

@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Ellipsis } from 'lucide-react';
 import { Popover } from 'radix-ui';
+import type { Character, VideoTask } from '@/entities/game';
+import { VideoTaskEditor } from '@/features/video-reply';
 import { GameMessagesEditor } from '@/features/completion-notice';
 import { ChangeMasterPassword } from '@/features/change-master-password';
 import { ResetParty } from '@/features/reset-party';
 import { useStartParty } from '@/features/start-party';
 import { Button, Message } from '@/shared/ui';
 
-export function PartyControls({ run, started, screen, completionMessage, openingWaitMessage, refresh, trigger, onPasswordChanged }: {
+type Dialog = 'reset' | 'password' | 'messages' | 'video';
+
+export function PartyControls({ run, people, videoTask, started, screen, completionMessage, openingWaitMessage, refresh, trigger, onPasswordChanged }: {
   run: number;
+  videoTask: VideoTask;
+  people: Character[];
   started: boolean;
   screen: string;
   completionMessage: string;
@@ -18,13 +24,13 @@ export function PartyControls({ run, started, screen, completionMessage, opening
   onPasswordChanged: (changed: boolean) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dialog, setDialog] = useState<'reset' | 'password' | 'messages' | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
   const openingDialog = useRef(false);
   const { start, busy, retry, error, incomplete } = useStartParty(run, refresh);
 
   useEffect(() => { setMenuOpen(false); }, [started, screen]);
 
-  function openDialog(next: 'reset' | 'password' | 'messages') {
+  function openDialog(next: Dialog) {
     openingDialog.current = true;
     setMenuOpen(false);
     setDialog(next);
@@ -57,6 +63,7 @@ export function PartyControls({ run, started, screen, completionMessage, opening
             </li>)}</ul>}
           </>}
           <Button variant="secondary" onClick={() => openDialog('messages')}>Игровые сообщения</Button>
+          <Button variant="secondary" onClick={() => openDialog('video')}>Дополнительное воспоминание</Button>
           <Button variant="secondary" onClick={() => openDialog('password')}>Сменить пароль</Button>
         </Popover.Content>
       </Popover.Portal>
@@ -65,6 +72,8 @@ export function PartyControls({ run, started, screen, completionMessage, opening
       onOpenChange={next => setDialog(next ? 'reset' : null)}
       restoreFocus={() => trigger.current?.focus()} />}
     {dialog === 'messages' && <GameMessagesEditor run={run} openingWaitMessage={openingWaitMessage} completionMessage={completionMessage} refresh={refresh}
+      close={() => setDialog(null)} restoreFocus={() => trigger.current?.focus()} />}
+    {dialog === 'video' && <VideoTaskEditor run={run} people={people} started={started} task={videoTask} refresh={refresh}
       close={() => setDialog(null)} restoreFocus={() => trigger.current?.focus()} />}
     <ChangeMasterPassword open={dialog === 'password'} onOpenChange={next => setDialog(next ? 'password' : null)}
       onChanged={() => onPasswordChanged(true)} restoreFocus={() => trigger.current?.focus()} />

@@ -5,14 +5,16 @@ export type Party = { name: string; startedAt: string | null };
 export type Scene = { id: string; name: string; position: number; version: number; openedAt: string | null };
 export type Member = { characterId: string; sceneId: string; imageFile: string | null; hint: string; body: string; quality: string; version: number;
   viewedAt: string | null; available: boolean; position: number; openable: boolean };
+export type VideoTask = { enabled: boolean; sceneId: string | null; title: string; body: string; locked: boolean; opened: boolean; manual: boolean; legacySceneId: string | null };
+export type PlayerVideoTask = { legacySceneId: string | null; title: string; body: string; status: 'empty' | 'processing' | 'ready' | 'failed'; error: string | null };
 export type Draft = Party & { serverNow: string; pauseMinutes: number; introductionLocked: boolean; run: number; completionMessage: string; openingWaitMessage: string;
-  people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };
+  videoTask: VideoTask; people: Character[]; memories: Memory[]; scenes: Scene[]; members: Member[] };
 
 export type CompletionMessage = { message: string; read: boolean };
 
 export type Card = { status: 'waiting' } | {
   status: 'intro' | 'started'; run: number; number: string; qualities: Quality[]; completionNotice: CompletionMessage | null; entries: PlayerEntry[];
-  nextOpenAt: string | null; serverNow: string; openingWaitMessage: string;
+  videoTask: PlayerVideoTask | null; nextOpenAt: string | null; serverNow: string; openingWaitMessage: string;
 };
 
 export function characterEntries(draft: Draft, characterId: string): EditableEntry[] {

@@ -1,6 +1,6 @@
-import { BookText, Box, Check, Clapperboard, Lock, LockOpen, MessageCircleQuestion, Music2 } from 'lucide-react';
+import { BookText, Box, Check, CircleAlert, Clock3, Clapperboard, Lock, LockOpen, MessageCircleQuestion, Music2, Video } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { entryKey, entryTitle, type Card } from '@/entities/game';
+import { entryKey, entryTitle, type Card, type PlayerVideoTask } from '@/entities/game';
 import { Item } from '@/shared/ui';
 
 const memoryIcons = {
@@ -11,8 +11,28 @@ const memoryIcons = {
   confirmation: MessageCircleQuestion,
 };
 
-export function PlayerCardPage({ card, openingLocked, onWait }: {
-  card: Exclude<Card, { status: 'waiting' }>; openingLocked: boolean; onWait: (key: string) => void;
+const videoStatuses = {
+  empty: { icon: LockOpen, label: 'Можно отправить видео' },
+  processing: { icon: Clock3, label: 'Обрабатываем видео' },
+  ready: { icon: Check, label: 'Видео отправлено' },
+  failed: { icon: CircleAlert, label: 'Повторите отправку' }
+};
+
+function VideoTile({ task }: { task: PlayerVideoTask }) {
+  const { icon: StatusIcon, label } = videoStatuses[task.status];
+  return <li><Item asChild className="memory-tile glass-surface" data-locked="false">
+    <a id="memory-video" href="#entry/video" aria-label={task.title + '. ' + label}>
+      <span className="memory-tile-icons" aria-hidden="true">
+        <Video className="memory-type-icon" /><StatusIcon className="memory-tile-status" />
+      </span>
+      <span className="memory-tile-label">{task.title}</span>
+      {task.status === 'failed' && <small>{label}</small>}
+    </a>
+  </Item></li>;
+}
+
+export function PlayerCardPage({ card, legacySceneId, openingLocked, onWait }: {
+  card: Exclude<Card, { status: 'waiting' }>; legacySceneId?: string; openingLocked: boolean; onWait: (key: string) => void;
 }) {
   let musicCount = 0;
   return <>
@@ -27,7 +47,10 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
     </div>
     <section className="player-memories" aria-labelledby="memories-heading">
       <h2 id="memories-heading">Мои воспоминания</h2>
-      {card.entries.length ? <ul className="memory-grid" role="list">{card.entries.map(item => {
+      {card.entries.length || card.videoTask ? <ul className="memory-grid" role="list">{card.entries.map(item => {
+        if (item.kind === 'scene' && item.id === legacySceneId && card.videoTask) {
+          return <VideoTile key="video" task={card.videoTask} />;
+        }
         const key = entryKey(item);
         const available = item.body !== undefined;
         const ready = !available && item.openable && !openingLocked;
@@ -59,7 +82,9 @@ export function PlayerCardPage({ card, openingLocked, onWait }: {
             </a>
           </Item>
         </li>;
-      })}</ul> : <p>На карте пока нет воспоминаний.</p>}
+      })}
+        {!legacySceneId && card.videoTask && <VideoTile task={card.videoTask} />}
+      </ul> : <p>На карте пока нет воспоминаний.</p>}
     </section>
   </>;
 }

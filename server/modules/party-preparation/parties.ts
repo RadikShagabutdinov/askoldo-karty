@@ -1,6 +1,7 @@
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
-import { characters, db, memories, parties, sceneMembers, scenes } from '@server/shared/db';
+import { characters, db, memories, parties, sceneMembers, scenes, videoReplies } from '@server/shared/db';
 import { introductionLocked, memoryOrder, nextMemoryOpenAt } from '@server/shared/db/memory-access';
+import { readVideoTask } from '@server/shared/db/video-task';
 import { memoryComplete } from '@server/shared/db/memory-completion';
 import { missing } from './party-records';
 import { characterQualities } from './character-qualities';
@@ -27,6 +28,11 @@ export function readParty(id: string) {
       pauseMinutes: parties.pauseMinutes, completionMessage: parties.completionMessage, openingWaitMessage: parties.openingWaitMessage })
       .from(parties).where(eq(parties.id, id));
     if (!party) missing();
+    const videoTask = await readVideoTask(tx, id);
+    const videos = await tx.select({ characterId: videoReplies.characterId, sentAt: videoReplies.sentAt,
+      viewedAt: videoReplies.viewedAt }).from(videoReplies).where(and(eq(videoReplies.partyId, id),
+      eq(videoReplies.run, party.run), eq(videoReplies.status, 'ready')));
+    const answers = new Map(videos.map(({ characterId, ...reply }) => [characterId, reply]));
     const people = await tx.select({ ...characterFields, memoryComplete, hasCode: sql<boolean>`${codeBox} is not null` })
       .from(characters).where(eq(characterParty, id))
       .orderBy(sql`length(${characters.number})`, asc(characters.number));
@@ -56,10 +62,10 @@ export function readParty(id: string) {
       assigned.set(member.characterId, list);
     }
     const serverNow = new Date();
-    return { ...party, serverNow, introductionLocked: locked, people: people.map(({
+    return { ...party, videoTask, serverNow, introductionLocked: locked, people: people.map(({
       trait1, trait2, baseMemoryId, lastMemoryOpenedAt, ...person
     }) => ({
-      ...person, memoryComplete: !locked && person.memoryComplete,
+      ...person, videoReply: answers.get(person.id) ?? null, memoryComplete: !locked && person.memoryComplete,
       nextOpenAt: party.startedAt ? nextMemoryOpenAt(lastMemoryOpenedAt, party.pauseMinutes, serverNow.getTime()) : null,
       baseId: orders.get(person.id)!.baseId ?? null, nextBaseId: orders.get(person.id)!.nextBaseId ?? null,
       qualities: characterQualities({ trait1, trait2 }, assigned.get(person.id) ?? [])

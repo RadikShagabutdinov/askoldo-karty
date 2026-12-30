@@ -3,6 +3,7 @@ import { CircleCheck } from 'lucide-react';
 import type { Character, Draft, EditableEntry } from '@/entities/game';
 import { MemoryEditor } from '@/features/edit-live-memory';
 import { PlayerCode } from '@/features/reveal-player-code';
+import { MasterVideo } from '@/features/video-reply';
 import { PlayerPause } from '@/features/player-pause';
 import { partyPath } from '@/shared/navigation';
 import { ActionLink, Back } from '@/shared/ui';
@@ -25,6 +26,7 @@ export function RunningCharacter({ draft, person, entry, refresh }: {
     <ActionLink href={'#' + path + '/edit'}>Изменить карточку</ActionLink>
     <PlayerCode key={person.id + '/' + person.version} person={person} />
     <PlayerPause nextOpenAt={person.nextOpenAt} serverNow={draft.serverNow} />
+    {person.videoReply && <MasterVideo key={draft.run + '/' + person.id} run={draft.run} characterId={person.id} reply={person.videoReply} refresh={refresh} />}
     <CharacterMemories draft={draft} person={person} />
   </>;
 }

@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
-import { extname, join, resolve, sep } from 'node:path';
+import { extname } from 'node:path';
 import { ApiError, invalid } from '@server/shared/http';
+import { mediaDirectory, mediaPath } from './path';
+export { mediaDirectory, mediaPath } from './path';
+export { cleanupMedia } from './cleanup';
 
 const mimeTypes: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp',
@@ -23,18 +26,6 @@ function fileType(bytes: Buffer, kind: 'image' | 'audio') {
   invalid(kind === 'image' ? 'Выберите изображение JPEG, PNG или WebP.' : 'Выберите трек MP3, M4A, AAC или WAV.');
 }
 
-function mediaDirectory() {
-  const directory = resolve(process.env.MEDIA_DIR || 'private-media');
-  const client = resolve('dist');
-  if (directory === client || directory.startsWith(client + sep)) throw new Error('Выберите каталог медиа за пределами dist.');
-  return directory;
-}
-
-export function mediaPath(key: string) {
-  if (!/^[0-9a-f-]{36}\.(png|jpg|webp|wav|mp3|m4a|aac)$/.test(key)) throw new Error('Некорректная запись файла.');
-  return join(mediaDirectory(), key);
-}
-
 export async function imageResponse(key: string) {
   const bytes = await readFile(mediaPath(key));
   return new Response(new Uint8Array(bytes), { headers: {
@@ -42,14 +33,12 @@ export async function imageResponse(key: string) {
   } });
 }
 
-// Files receive immutable names. Discard new files on rollback and superseded files only after commit.
+// PostgreSQL tracks committed links. Only discard newly created files on a known rollback.
 export class FileChanges {
   private created: string[] = [];
-  private replaced = new Set<string>();
 
   async replace(previous: string | null, file: File | undefined, kind: 'image' | 'audio', remove = false) {
     if (!file && !remove) return previous;
-    if (previous) this.replaced.add(previous);
     if (!file) return null;
     const limit = kind === 'image' ? 8 : 40;
     if (!file.size || file.size > limit * 1024 * 1024) throw new ApiError(400, 'Выберите непустой файл до ' + limit + ' МиБ.');
@@ -61,8 +50,8 @@ export class FileChanges {
     return key;
   }
 
-  async finish(committed: boolean) {
-    for (const key of committed ? this.replaced : this.created) {
+  async rollback() {
+    for (const key of this.created) {
       await unlink(mediaPath(key)).catch(error => {
         if (error.code !== 'ENOENT') console.error('Не удалось удалить неиспользуемый файл:', error.code);
       });

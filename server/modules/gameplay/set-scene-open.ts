@@ -3,6 +3,7 @@ import { db, sceneMembers, scenes } from '@server/shared/db';
 import { ApiError } from '@server/shared/http';
 import { requireRun } from '@server/shared/http/party-run';
 import { lockParty, missing } from '@server/modules/party-preparation';
+import { onVideoSceneChange } from './video-task';
 
 export function setSceneOpen(partyId: string, sceneId: string, run: number, version: number, open: boolean) {
   return db.transaction(async tx => {
@@ -20,6 +21,7 @@ export function setSceneOpen(partyId: string, sceneId: string, run: number, vers
 
     const [updated] = await tx.update(scenes).set({ openedAt: open ? sql`clock_timestamp()` : null, version: version + 1 })
       .where(scope).returning({ openedAt: scenes.openedAt });
+    await onVideoSceneChange(tx, partyId, sceneId, open);
     if (!open) {
       await tx.update(sceneMembers).set({ openedAt: null, viewedAt: null })
         .where(and(eq(sceneMembers.partyId, partyId), eq(sceneMembers.sceneId, sceneId)));

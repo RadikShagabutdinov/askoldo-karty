@@ -45,6 +45,7 @@ function Cabinet({ route, hash, logout, leaving, notice }: {
     if (needsCanonicalHash && location.hash === hash && hash !== canonicalHash) location.replace(canonicalHash);
   }, [needsCanonicalHash, hash, canonicalHash]);
   const activeTab = tabIds.find(tab => tab === screenSegments[0]) ?? 'scenes';
+  const unread = draft?.people.filter(person => person.videoReply && !person.videoReply.viewedAt).length ?? 0;
   const isDetail = screenSegments.length > 1;
   const screen = screenSegments.join('/') || 'scenes';
   const changeTab = (tab: string) => go(partyPath + '/' + tab);
@@ -65,14 +66,16 @@ function Cabinet({ route, hash, logout, leaving, notice }: {
           <PartyStatus draft={draft} />
           <div className="cabinet-toolbar-actions">
             <GameExit logout={logout} leaving={leaving} />
-            {draft && <PartyControls key={draft.run} run={draft.run}
+            {draft && <PartyControls key={draft.run} run={draft.run} people={draft.people} videoTask={draft.videoTask}
               started={Boolean(draft.startedAt)} completionMessage={draft.completionMessage} openingWaitMessage={draft.openingWaitMessage} screen={screen} refresh={refresh} trigger={controlsTrigger}
               onPasswordChanged={setPasswordChanged} />}
           </div>
         </div>
         {draft && <Tabs.List className="cabinet-tabs" aria-label="Разделы кабинета" {...swipe}>
           <TabIndicator index={tabIds.indexOf(activeTab)} />
-          {tabIds.map(tab => <Tabs.Trigger key={tab} value={tab}>{labels[tab]}</Tabs.Trigger>)}
+          {tabIds.map(tab => <Tabs.Trigger key={tab} value={tab}>{labels[tab]}
+            {tab === 'characters' && unread > 0 && <span className="video-count"><span className="sr-only">Новых видеоответов </span>{unread}</span>}
+          </Tabs.Trigger>)}
         </Tabs.List>}
       </div>
     </header>

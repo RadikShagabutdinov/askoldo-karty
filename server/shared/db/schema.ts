@@ -119,3 +119,39 @@ export const playerAttempts = pgTable('player_attempt', {
   primaryKey({ columns: [t.partyId, t.number] }),
   index('player_attempt_window').on(t.windowStart)
 ]);
+
+export const mediaFiles = pgTable('media_file', {
+  key: text().primaryKey(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  detachedAt: timestamp('detached_at', { withTimezone: true }),
+  referencesCount: integer('references_count').notNull().default(0)
+});
+
+export const videoTasks = pgTable('video_task', {
+  partyId: uuid('party_id').primaryKey().references(() => parties.id),
+  sceneId: uuid('scene_id').references(() => scenes.id, { onDelete: 'set null' }),
+  legacySceneId: uuid('legacy_scene_id').references(() => scenes.id, { onDelete: 'set null' }),
+  manual: boolean().notNull().default(false),
+  enabled: boolean().notNull(),
+  title: text().notNull(),
+  body: text().notNull(),
+  locked: boolean().notNull().default(false)
+});
+
+export const videoReplies = pgTable('video_reply', {
+  id: uuid().primaryKey(),
+  partyId: uuid('party_id').notNull(),
+  characterId: uuid('character_id').notNull(),
+  run: integer().notNull(),
+  status: text({ enum: ['uploading', 'queued', 'processing', 'failed', 'ready'] }).notNull(),
+  sourceKey: text('source_key'),
+  fileKey: text('file_key'),
+  durationMs: integer('duration_ms'),
+  error: text(),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  viewedAt: timestamp('viewed_at', { withTimezone: true })
+}, t => [
+  unique('video_per_run').on(t.characterId, t.run),
+  foreignKey({ columns: [t.partyId, t.characterId], foreignColumns: [characters.partyId, characters.id] }).onDelete('cascade'),
+  check('video_status', sql`${t.status} in ('uploading','queued','processing','failed','ready')`)
+]);

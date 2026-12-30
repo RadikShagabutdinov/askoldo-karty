@@ -3,6 +3,7 @@ import { db, memories, sceneMembers, scenes } from '@server/shared/db';
 import { memoryAccess, nextMemoryOpenAt } from '@server/shared/db/memory-access';
 import { playerCharacterQuery } from '@server/modules/auth';
 import { characterQualities } from '@server/modules/party-preparation';
+import { playerVideoTask } from './video-task';
 
 export function readCard(partyId: string, token: string) {
   return db.transaction(async tx => {
@@ -42,6 +43,7 @@ export function readCard(partyId: string, token: string) {
     const serverNow = new Date();
     return {
       status: locked ? 'intro' : 'started', run: person.run, number: person.number,
+      videoTask: await playerVideoTask(tx, partyId, person.run, person.id),
       openingWaitMessage: person.openingWaitMessage,
       nextOpenAt: nextMemoryOpenAt(person.lastMemoryOpenedAt, person.pauseMinutes, serverNow.getTime()), serverNow,
       completionNotice: !locked && person.memoryComplete ? { message: person.completionMessage, read: person.completionMessageRead } : null,

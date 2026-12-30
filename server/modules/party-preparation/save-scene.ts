@@ -23,14 +23,12 @@ export async function saveScene(partyId: string, { id, version, run, name, membe
     for (const { image, removeImage, ...member } of members) {
       const old = oldMembers.get(member.characterId);
       const imageFile = await files.replace(old?.imageFile ?? null, image, 'image', removeImage);
-      oldMembers.delete(member.characterId);
       const unchanged = old && old.hint === member.hint && old.body === member.body && old.imageFile === imageFile;
       const memberVersion = old ? old.version + (unchanged ? 0 : 1) : 1;
       const position = old?.position ?? await nextPosition(tx, member.characterId);
       rows.push({ ...member, partyId, sceneId: id, position, imageFile, version: memberVersion,
         openedAt: old?.openedAt ?? null, viewedAt: old?.viewedAt ?? null, quality: old?.quality ?? '' });
     }
-    for (const removed of oldMembers.values()) await files.replace(removed.imageFile, undefined, 'image', true);
     if (version) await tx.delete(sceneMembers).where(eq(sceneMembers.sceneId, id));
     await tx.insert(sceneMembers).values(rows);
   });

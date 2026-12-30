@@ -10,6 +10,7 @@ export async function masterRequest<T>(url: string, data?: unknown): Promise<T> 
   } catch {
     throw new Error('Не удалось связаться с сервером. Проверьте соединение и повторите.');
   }
+  if (response.status === 204) return undefined as T;
   if (response.status === 401) window.dispatchEvent(new Event(masterSessionEnded));
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) {

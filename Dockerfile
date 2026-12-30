@@ -11,6 +11,7 @@ RUN npm run build && npm prune --omit=dev
 FROM ${NODE_IMAGE}
 WORKDIR /app
 ENV NODE_ENV=production
+RUN apk add --no-cache ffmpeg && ffprobe -version && ffmpeg -hide_banner -encoders | grep -w libx264
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json tsconfig.json ./

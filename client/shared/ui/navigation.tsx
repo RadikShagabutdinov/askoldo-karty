@@ -19,7 +19,7 @@ export function ListItem({ className, ...props }: ComponentProps<typeof Item>) {
 }
 
 export function Row({ path, title, detail, trailing, className }: {
-  path: string; title: string; detail?: ReactNode; trailing?: ReactNode; className?: string;
+  path: string; title: ReactNode; detail?: ReactNode; trailing?: ReactNode; className?: string;
 }) {
   return <ListItem asChild className={className}>
     <a href={'#' + path}>

@@ -58,3 +58,24 @@ export function viewEntry(kind: PlayerEntry['kind'], entryId: string, run: numbe
 export function acknowledgeCompletion(run: number) {
   return playerRequest<void>(playerApi + '/completion-message/read', { run });
 }
+
+// XHR exposes upload progress even when the browser streams the file from disk.
+export function uploadVideo(run: number, file: File, progress: (percent: number) => void, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', playerApi + '/video?run=' + run);
+    request.responseType = 'json';
+    request.timeout = 15 * 60 * 1000;
+    request.setRequestHeader('Content-Type', 'application/octet-stream');
+    request.setRequestHeader('X-Askoldo-Upload', '1');
+    request.upload.onprogress = event => progress(Math.min(100, Math.floor(event.loaded * 100 / file.size)));
+    request.onload = () => {
+      if (request.status === 202) resolve();
+      else reject(new Error(request.response?.error || 'Не удалось отправить видео. Повторите попытку.'));
+    };
+    request.onerror = request.ontimeout = () => reject(new PlayerConnectionError('Загрузка прервалась. Проверьте соединение и повторите.'));
+    request.onabort = () => reject(signal.reason);
+    signal.addEventListener('abort', () => request.abort(), { once: true });
+    request.send(file);
+  });
+}

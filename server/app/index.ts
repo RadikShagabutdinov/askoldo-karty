@@ -20,7 +20,7 @@ export function createApp() {
     c.header('Cache-Control', 'no-store');
     // JSON requests from another origin require a successful CORS preflight.
     const type = c.req.header('Content-Type');
-    const upload = isUpload(c.req.path, type) && c.req.header('X-Askoldo-Upload') === '1';
+    const upload = (isUpload(c.req.path, type) || (c.req.path === player + '/video' && type === 'application/octet-stream')) && c.req.header('X-Askoldo-Upload') === '1';
     if (c.req.method === 'POST' && !upload && type?.split(';')[0].trim() !== 'application/json') {
       return c.json({ error: 'Требуется JSON.' }, 415);
     }

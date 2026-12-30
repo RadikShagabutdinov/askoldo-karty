@@ -15,7 +15,7 @@ const actions = {
   }
 } as const;
 
-export function SceneOpening({ scene, run, refresh }: { scene: Scene; run: number; refresh: () => Promise<void> }) {
+export function SceneOpening({ scene, run, refresh, videoTask }: { scene: Scene; videoTask: boolean; run: number; refresh: () => Promise<void> }) {
   const action = scene.openedAt ? 'close' : 'open';
   const [confirmation, setConfirmation] = useState<{ action: keyof typeof actions; version: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,6 +59,9 @@ export function SceneOpening({ scene, run, refresh }: { scene: Scene; run: numbe
         confirmLabel={busy ? copy.pending : error ? 'Повторить' : copy.label}>
         <p><strong>«{scene.name}»</strong></p>
         <p>{copy.description}</p>
+        {videoTask && <p>{confirmation?.action === 'open'
+          ? 'Все игроки сразу увидят дополнительное воспоминание и смогут отправить видео.'
+          : 'Дополнительное воспоминание скроется у всех игроков. Полученные видео останутся у мастеров.'}</p>}
       </ConfirmationContent>
     </AlertDialog>
     {notice && <Message>{notice}</Message>}

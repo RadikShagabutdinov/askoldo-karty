@@ -579,3 +579,48 @@ html:has(.cabinet-shell) { scroll-padding-top: calc(7rem + env(safe-area-inset-t
 .completion-notice-copy { margin-block: .85rem; font: inherit; color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
 .completion-status { display: flex; align-items: center; gap: .35rem; color: #b7ebc9; font-weight: 600; }
 .completion-status svg { flex: 0 0 1rem; width: 1rem; height: 1rem; }
+
+.video-count {
+  display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; margin-inline-start: .25rem;
+  padding-inline: .2rem; border-radius: 1rem; background: var(--window-light); color: var(--bg); font-size: .75rem;
+}
+.video-badge { display: inline-flex; margin-inline-start: .5rem; vertical-align: middle; color: var(--window-light); }
+.video-badge[data-viewed="true"] { color: var(--soft); opacity: .72; }
+.video-badge svg { width: 1.15rem; height: 1.15rem; }
+.video-task-dialog {
+  --dialog-padding: clamp(1.25rem, 5vw, 2rem);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+.video-task-header {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .75rem var(--dialog-padding);
+  border-bottom: 1px solid var(--edge);
+}
+.video-task-header .game-button { flex: 0 0 44px; height: 44px; padding: 0; }
+.video-task-header .game-button svg { width: 1.35rem; height: 1.35rem; }
+.video-task-header .game-button:hover { background: var(--tile); color: var(--ink); }
+.video-task-content {
+  padding: 1rem var(--dialog-padding) var(--dialog-padding);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.video-task-content .completion-notice-copy { margin-top: 0; }
+.video-task-dialog form { grid-template-columns: minmax(0, 1fr); }
+.video-task-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.video-task-actions .game-button { padding-inline: .5rem; }
+.video-task-content > .confirmation-actions .game-button { flex: 1 1 auto; }
+.video-picker:not([hidden]), .video-response { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; margin-top: 1rem; }
+.video-picker p { margin: 0; }
+.reply-player { display: block; width: 100%; max-height: 55svh; border-radius: var(--radius); background: var(--bg); }
+.video-memory progress { width: 100%; accent-color: var(--window-light); }
+.video-task-dialog h3, .video-memory h1 { overflow-wrap: anywhere; }
+.video-memory .memory-body { margin-top: .9rem; }
+
+.video-task-copy { white-space: pre-wrap; overflow-wrap: anywhere; margin-block: .5rem .875rem; }
+.video-roster { margin-top: 1.25rem; }
+.video-roster ul { list-style: none; padding: 0; }
+.video-roster li { border-bottom: 1px solid var(--edge); padding-block: .625rem; }
+.video-roster-row { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.video-roster-row small { display: block; color: var(--soft); }

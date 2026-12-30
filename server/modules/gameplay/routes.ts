@@ -18,9 +18,24 @@ import { setSceneOpen } from './set-scene-open';
 import { startParty } from './start-party';
 import { acknowledgeCompletion, saveCompletionMessage, saveGameMessages } from './completion-notice';
 import { viewEntry } from './view-entry';
+import { markVideoViewed, openVideoTask, readVideo, saveVideoTask, uploadVideo } from './video-task';
 import { savePause } from './save-pause';
 
 export const masterGameplayRoutes = new Hono<PartyContext>()
+  .post('/video-task/open', async c => {
+    await openVideoTask(c.get('partyId'), readRun((await form(c)).run));
+    return c.body(null, 204);
+  })
+  .post('/video-task', async c => {
+    await saveVideoTask(c.get('partyId'), await form(c));
+    return c.body(null, 204);
+  })
+  .get('/characters/:character/video', c => readVideo(c.get('partyId'), readRun(Number(c.req.query('run'))),
+    { characterId: uuid(c.req.param('character')) }, c.req.header('Range')))
+  .post('/characters/:character/video/view', async c => {
+    await markVideoViewed(c.get('partyId'), readRun((await form(c)).run), uuid(c.req.param('character')));
+    return c.body(null, 204);
+  })
   .post('/pause', async c => {
     const { run, pauseMinutes } = await form(c);
     return c.json(await savePause(c.get('partyId'), readRun(run), pauseMinutes));
@@ -80,6 +95,13 @@ export const masterGameplayRoutes = new Hono<PartyContext>()
   });
 
 export const playerGameplayRoutes = new Hono<PartyContext>()
+  .get('/video', c => readVideo(c.get('partyId'), readRun(Number(c.req.query('run'))),
+    { token: readPlayerToken(c) }, c.req.header('Range')))
+  .post('/video', async c => {
+    if (c.req.header('Content-Type') !== 'application/octet-stream') throw new ApiError(415, 'Требуется видеофайл.');
+    await uploadVideo(c.get('partyId'), readPlayerToken(c), readRun(Number(c.req.query('run'))), c.req.raw);
+    return c.json({ status: 'processing' }, 202);
+  })
   .get('/images/:file', async c => {
     const party = c.get('partyId');
     const token = readPlayerToken(c);

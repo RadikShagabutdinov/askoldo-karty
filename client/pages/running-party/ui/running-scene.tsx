@@ -29,7 +29,7 @@ export function RunningScene({ draft, scene, participantId, refresh }: {
     <p className="subtitle scene-status" role="status">{scene.openedAt ? 'Открыта' : 'Закрыта'}</p>
     {scene.openedAt && draft.introductionLocked && <p className="subtitle">Игроки смогут открыть воспоминания через 10 минут после начала партии.</p>}
     <div className="section-head">
-      <SceneOpening scene={scene} run={draft.run} refresh={refresh} />
+      <SceneOpening videoTask={draft.videoTask.enabled && !draft.videoTask.manual && draft.videoTask.sceneId === scene.id} scene={scene} run={draft.run} refresh={refresh} />
       <ActionLink href={'#' + path + '/edit'}>Изменить сцену</ActionLink>
     </div>
     <section>

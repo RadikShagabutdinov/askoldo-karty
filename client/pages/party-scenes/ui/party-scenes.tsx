@@ -18,6 +18,7 @@ export function PartyScenes({ draft, refresh }: { draft: Draft; refresh: () => P
       {draft.scenes.length > 1 && <Button variant="link" onClick={() => setEditingOrder(true)}>Изменить порядок</Button>}
     </div>
     <div className="rows">{draft.scenes.map(scene => <Row key={scene.id} title={scene.name}
+      detail={draft.videoTask.enabled && !draft.videoTask.manual && draft.videoTask.sceneId === scene.id ? 'Дополнительное воспоминание для всех' : undefined}
       path={path + '/' + scene.id + (draft.startedAt ? '' : '/edit')}
       className={draft.startedAt && scene.openedAt ? 'scene-open' : undefined}
       trailing={draft.startedAt ? (scene.openedAt ? 'Открыта' : 'Закрыта') : undefined} />)}</div>

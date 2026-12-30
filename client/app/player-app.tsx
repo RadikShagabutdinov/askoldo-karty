@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { entryKey, entryTitle, loadPlayerCard, logoutPlayer } from '@/entities/game';
+import { VideoMemory } from '@/features/video-reply';
 import { CompletionNotice } from '@/features/completion-notice';
 import { PlayerLoginPage, PlayerWaitingPage } from '@/pages/player-access';
 import { PlayerCardPage } from '@/pages/player-card';
@@ -59,7 +60,10 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
   const blockedEntry = requestedEntry && requestedEntry.body === undefined && !requestedEntry.queued && openingLocked ? requestedEntry : null;
   const resetting = Boolean(session && previousSession.current && session !== previousSession.current);
   const entry = blockedEntry || resetting ? null : requestedEntry;
-  const activeEntry = entry ? entryKey(entry) : null;
+  const videoOpen = Boolean(hasCard && card.videoTask && !resetting && hash === '#entry/video');
+  const activeEntry = entry ? entryKey(entry) : videoOpen ? 'video' : null;
+  const legacyScene = hasCard && card.videoTask && card.entries.find(item => item.kind === 'scene' &&
+    item.id === card.videoTask?.legacySceneId && item.name.trim() === card.videoTask.title.trim());
   const showingCard = Boolean(hasCard);
   const activeWait = session && waitDialog?.session === session ? waitDialog : null;
   const introItem = activeWait && card?.status === 'intro' &&
@@ -91,7 +95,7 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
     const target = activeEntry ? '#entry/' + activeEntry : '#map';
     if (hash !== target) location.replace(target);
   }, [activeEntry, blockedKey, hash, openingWaitMessage, session]);
-  useScreenMotion(panel, showingCard ? activeEntry ?? 'map' : null, entry ? 'memory' : 'return');
+  useScreenMotion(panel, showingCard ? activeEntry ?? 'map' : null, activeEntry ? 'memory' : 'return');
   useEffect(() => {
     if (activeEntry) document.getElementById('memory-title')?.focus({ preventScroll: true });
     else if (showingCard && previousEntry.current) {
@@ -107,15 +111,17 @@ export function PlayerApp({ hash, resetRoute, renderAccess }: {
     {card === null && <PlayerLoginPage refresh={refresh} />}
   </>);
 
-  return <GameShell logout={logout} leaving={leaving} map={showingCard && !entry} compact panelRef={panel}
-    back={entry && <Back path="map">К карте</Back>}
+  return <GameShell logout={logout} leaving={leaving} map={showingCard && !activeEntry} compact panelRef={panel}
+    back={activeEntry && <Back path="map">К карте</Back>}
     notification={card.status === 'started' && card.completionNotice &&
       <CompletionNotice key={card.run + '/' + card.number} run={card.run} notice={card.completionNotice} refresh={refresh} />}>
     {(error || notice) && <ConnectionMessage message={notice || error} retry={notice ? logout : refresh} />}
     {card?.status === 'waiting' && <PlayerWaitingPage />}
-    {card.status !== 'waiting' && (entry
+    {card.status !== 'waiting' && card.videoTask && <VideoMemory key={session} run={card.run} task={card.videoTask}
+      visible={videoOpen} sceneHref={legacyScene ? '#entry/' + entryKey(legacyScene) : undefined} refresh={refresh} />}
+    {card.status !== 'waiting' && !videoOpen && (entry
       ? <PlayerMemoryPage key={card.run} run={card.run} entry={entry} refresh={refresh} onWait={message => showWait(entryKey(entry), message)} />
-      : <PlayerCardPage card={card} openingLocked={openingLocked} onWait={key => showWait(key, card.openingWaitMessage)} />)}
+      : <PlayerCardPage card={card} legacySceneId={legacyScene ? legacyScene.id : undefined} openingLocked={openingLocked} onWait={key => showWait(key, card.openingWaitMessage)} />)}
     {activeWait && <AlertDialog open onOpenChange={next => { if (!next) setWaitDialog(null); }}>
       <AlertDialogContent className="confirmation-dialog" onCloseAutoFocus={event => {
         event.preventDefault();

@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import { checkCleanupContract } from './cleanup-contract';
+import { checkVideoContract } from './video-contract';
 import { checkMediaContract } from './media-contract';
 import { checkDeletionContract } from './deletion-contract';
 import { startTestDatabase } from './database';
@@ -13,7 +15,7 @@ import { startTestDatabase } from './database';
 const defaultWaitMessage = 'Кажется, твоя память ещё не работает так быстро. Сейчас ты не можешь вспомнить этот момент. Попробуй чуть позже.';
 const customWaitMessage = 'Память ещё пробуждается.\nПопробуй чуть позже.';
 
-test('Действующий HTTP-контракт', { timeout: 60_000 }, async t => {
+test('Действующий HTTP-контракт', { timeout: 120_000 }, async t => {
   const stopDatabase = startTestDatabase();
   let closeConnection: (() => Promise<void>) | undefined;
   t.after(async () => {
@@ -84,7 +86,29 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
       await connection`update party set completion_message = ${existingCompletion} where id = ${existing.id}`;
       await migrateThrough(16);
       await connection`update character set pause_ends_at = last_memory_opened_at + interval '2 minutes' where id = ${restoredPerson}`;
+      const linkedImage = randomUUID() + '.png';
+      await connection`update memory set image_file = ${linkedImage} where id = ${readFree}`;
+      await connection`update scene_member set image_file = ${linkedImage} where scene_id = ${readScene}`;
+      await migrateThrough(18);
+      const savedReply = randomUUID(), oldVideoKey = randomUUID() + '.mp4';
+      await connection`update scene set name = 'Ранее выданное задание' where id = ${readScene}`;
+      await connection`insert into video_task (party_id, scene_id, enabled, title, body, locked)
+        values (${existing.id}, ${readScene}, true, 'Ранее выданное задание', 'Сохранённый текст', true)`;
+      await connection`insert into video_reply (id, party_id, character_id, run, status, file_key, viewed_at)
+        values (${savedReply}, ${existing.id}, ${restoredPerson}, 1, 'ready', ${oldVideoKey}, ${dates[4]})`;
       await migrate(db, { migrationsFolder: './drizzle' });
+      const [oldTask] = await connection`select * from video_task where party_id = ${existing.id}`;
+      assert.equal(oldTask.title, 'Ранее выданное задание');
+      assert.equal(oldTask.body, 'Сохранённый текст');
+      assert.equal(oldTask.legacy_scene_id, readScene);
+      assert.equal(oldTask.scene_id, readScene);
+      const [reply] = await connection`select file_key, viewed_at from video_reply where id = ${savedReply}`;
+      assert.equal(reply.file_key, oldVideoKey);
+      assert.equal(new Date(reply.viewed_at).toISOString(), dates[4]);
+      const [refs] = await connection`select references_count from media_file where key = ${oldVideoKey}`;
+      assert.equal(refs.references_count, 1);
+      const [linked] = await connection`select references_count, detached_at from media_file where key = ${linkedImage}`;
+      assert.deepEqual(linked, { references_count: 3, detached_at: null });
       const [settings] = await connection`select pause_minutes from party where id = ${existing.id}`;
       assert.equal(settings.pause_minutes, 5);
       const [migrated] = await connection`select * from character where id = ${restoredPerson}`;
@@ -123,6 +147,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
       assert.equal(asIso(people.find(row => row.id === restoredPerson)?.last_memory_opened_at), dates[3]);
       assert.equal(people.find(row => row.id === untouchedPerson)?.last_memory_opened_at, null);
     } finally {
+      await connection`update video_task set scene_id = null, legacy_scene_id = null, locked = false,
+        title = 'Дополнительное воспоминание', body = 'Что вы хотите запомнить об этой встрече?' where party_id = ${existing.id}`;
       await connection`delete from scene_member where scene_id = ${readScene}`;
       await connection`delete from scene where id = ${readScene}`;
       await connection`delete from memory where character_id in (${restoredPerson}, ${stage57Person})`;
@@ -130,6 +156,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
       await connection`update party set started_at = null, completion_message = ${existing.completion_message} where id = ${existing.id}`;
     }
   });
+  await t.test('Очистка файлов использует последнюю привязку, выдерживает сутки и повторяет неудачные удаления', checkCleanupContract);
   const app = createApp();
 
   const cabinet = '/api/admin/cabinet';
@@ -455,7 +482,7 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.ok(Number.isFinite(Date.parse(serverNow)));
     assert.equal(nextOpenAt, null);
     const entries = rest.entries.map(({ openable, openVersion, confirmationPrompt, ...entry }: Record<string, unknown>) => entry);
-    assert.deepEqual({ ...rest, entries }, { status: 'started', run: 1, number: '7', qualities: firstQualities, completionNotice: null, openingWaitMessage: customWaitMessage, entries: [
+    assert.deepEqual({ ...rest, entries }, { status: 'started', run: 1, number: '7', qualities: firstQualities, videoTask: null, completionNotice: null, openingWaitMessage: customWaitMessage, entries: [
       { id: free, kind: 'free', name: 'Мелодия', hint: '', itemNumber: null, body: 'Свободный текст', viewVersion: 1, viewedAt: null },
       { id: item, kind: 'item', name: 'Ключ', hint: 'Под столом', itemNumber: '9', viewedAt: null },
       closedSceneEntry
@@ -1103,6 +1130,8 @@ test('Действующий HTTP-контракт', { timeout: 60_000 }, async 
     assert.deepEqual(visible(await card(otherPlayer)), [otherNext]);
     await request(orderPath, 409, { run, ...change(finalOrder, moved) }, masterCookie);
   });
+
+  await t.test('Видеоответы 18 игроков, просмотр мастерами и очистка после сброса', () => checkVideoContract(app, masterCookie));
 
   await t.test('Выход и истёкшие сеансы', async () => {
     const left = await request(player + '/logout', 204, {}, playerCookie);

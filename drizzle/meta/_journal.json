@@ -127,6 +127,20 @@
       "when": 1798446950259,
       "tag": "0017_party-pause",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798544034332,
+      "tag": "0018_daffy_hawkeye",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798606705818,
+      "tag": "0019_watery_zombie",
+      "breakpoints": true
     }
   ]
 }

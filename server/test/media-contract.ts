@@ -247,12 +247,12 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   let lateCookie = await login(2);
   const { nextOpenAt: lateNextOpen, serverNow: _lateNow, ...lateCard } = await card(lateCookie);
   assert.equal(lateNextOpen, null);
-  assert.deepEqual(lateCard, { status: 'started', run, number: '3', completionNotice: null, openingWaitMessage, qualities: [{ name: 'Покой', source: 'base', slot: 1 }], entries: [] });
+  assert.deepEqual(lateCard, { status: 'started', run, number: '3', videoTask: null, completionNotice: null, openingWaitMessage, qualities: [{ name: 'Покой', source: 'base', slot: 1 }], entries: [] });
   const renamed = { ...late, number: '4', version: 2, trait1: 'Покой', trait2: 'Радость' };
   await request(admin + '/characters', 200, master, renamed);
   const { nextOpenAt: renamedNextOpen, serverNow: _renamedNow, ...renamedCard } = await card(lateCookie);
   assert.equal(renamedNextOpen, null);
-  assert.deepEqual(renamedCard, { status: 'started', run, number: '4', completionNotice: null, openingWaitMessage, qualities: [
+  assert.deepEqual(renamedCard, { status: 'started', run, number: '4', videoTask: null, completionNotice: null, openingWaitMessage, qualities: [
     { name: 'Покой', source: 'base', slot: 1 }, { name: 'Радость', source: 'base', slot: 2 }
   ], entries: [] });
   await request(admin + '/characters', 409, master, renamed);
@@ -287,7 +287,7 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await getImage(editedSong.imageFile, 200);
   await getImage(editedSong.imageFile, 404, cookies[1]);
   await getImage(firstOpened.imageFile, 404);
-  assert.ok(!readdirSync(process.env.MEDIA_DIR!).includes(firstOpened.audioFile));
+  assert.ok(readdirSync(process.env.MEDIA_DIR!).includes(firstOpened.audioFile));
   await request(memoryPath(0), 409, master, { ...first, version: firstOpened.version }, { audio });
   await request(memoryPath(0), 409, master, { ...first, id: randomUUID() });
   const concurrentNames = ['Первый вариант', 'Второй вариант'];
@@ -380,7 +380,7 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await getImage(lateFragment.image, 200, lateCookie);
   await getImage(lateFragment.image, 404, cookies[0]);
   await getImage(images[1], 404, cookies[1]);
-  assert.ok(!readdirSync(process.env.MEDIA_DIR!).includes(images[1]));
+  assert.ok(readdirSync(process.env.MEDIA_DIR!).includes(images[1]));
   assert.equal(updatedScene.startedAt, active.startedAt);
   assert.equal(updatedScene.run, run);
   await request(viewPath('scene', scene), 404, cookies[1], { run, version: sceneSnapshot.version + 2 });
@@ -414,6 +414,7 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   const waiting = await draft();
   assert.deepEqual(waiting, {
     ...beforeReset, serverNow: waiting.serverNow, startedAt: null, run: nextRun, introductionLocked: true,
+    videoTask: { ...beforeReset.videoTask, locked: false, opened: false, manual: false },
     people: beforeReset.people.map((person: { nextBaseId: string | null }) => ({
       ...person, nextOpenAt: null, memoryComplete: false, baseFixed: false, baseId: person.nextBaseId
     })),
@@ -467,4 +468,11 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await request(reset, 200, master, { run });
   assert.deepEqual(await (await request(start, 200, master, { run: nextRun })).json(), { startedAt: elapsedStart });
   assert.equal((await draft()).memories.find((entry: Entry) => entry.id === item).openedAt, itemOpened.openedAt);
+  const { cleanupMedia } = await import('@server/shared/media');
+  await cleanupMedia(new Date(Date.now() + 25 * 3600_000));
+  const remaining = readdirSync(process.env.MEDIA_DIR!);
+  assert.ok(!remaining.includes(firstOpened.audioFile));
+  assert.ok(!remaining.includes(images[1]));
+  assert.ok(remaining.includes(editedSong.audioFile));
+  assert.ok(remaining.includes(images[0]));
 }

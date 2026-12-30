@@ -31,15 +31,13 @@ export async function partyMediaWrite<T>(partyId: string, run: number, save: (tx
   // If the connection drops during COMMIT, keep both generations until its outcome is known.
   let awaitingCommit = false;
   try {
-    const result = await partyWrite(partyId, run, async (tx, party) => {
+    return await partyWrite(partyId, run, async (tx, party) => {
       const saved = await save(tx, files, party);
       awaitingCommit = true;
       return saved;
     });
-    await files.finish(true);
-    return result;
   } catch (error) {
-    if (!awaitingCommit) await files.finish(false);
+    if (!awaitingCommit) await files.rollback();
     throw error;
   }
 }

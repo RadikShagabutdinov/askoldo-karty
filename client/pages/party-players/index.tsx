@@ -1,4 +1,4 @@
-import { CircleCheck } from 'lucide-react';
+import { CircleCheck, Video } from 'lucide-react';
 import { useState } from 'react';
 import type { Draft } from '@/entities/game';
 import { PartyPause } from '@/features/party-pause';
@@ -19,7 +19,10 @@ export function PartyPlayers({ draft, refresh }: { draft: Draft; refresh: () => 
       : <p>В партии пока нет игроков.</p>}
     <div className="rows">{visible.map(person => {
       const qualities = person.qualities.map(quality => quality.name).join(' · ');
-      return <Row key={person.id} title={'№ ' + person.number} path={path + '/' + person.id}
+      return <Row key={person.id} title={<>№ {person.number}
+        {person.videoReply && <span className="video-badge" data-viewed={Boolean(person.videoReply.viewedAt)}>
+          <Video aria-hidden="true" /><span className="sr-only">{person.videoReply.viewedAt ? 'Видео просмотрено' : 'Новый видеоответ'}</span>
+        </span>}</>} path={path + '/' + person.id}
         detail={person.memoryComplete ? <>
           {qualities}
           <span className="completion-status"><CircleCheck aria-hidden="true" />Вся память открыта</span>
