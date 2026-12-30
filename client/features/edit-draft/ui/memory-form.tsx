@@ -12,6 +12,9 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
   const [original] = useState(memory);
   const [id] = useState(() => original?.id ?? crypto.randomUUID());
   const [kind, setKind] = useState(original?.kind ?? (slot ? 'music' : 'free'));
+  const [traitSlot, setTraitSlot] = useState(slot ?? original?.traitSlot ?? 1);
+  const playerUrl = traitSlot === 1 ? person.associationUrl1 : person.associationUrl2;
+  const trackUrl = original?.kind === 'music' ? original.trackUrl : playerUrl;
   const musicPrompt = 'Ты услышал свою песню?';
   const confirmationPrompt = original?.kind === kind && original.confirmationPrompt
     ? original.confirmationPrompt : kind === 'music' ? musicPrompt : '';
@@ -42,7 +45,7 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
         id, run, version: original?.version ?? 0, kind, name: data.get('name'), hint: data.get('hint'), body: data.get('body'),
         confirmationPrompt: data.get('confirmationPrompt') ?? '',
         itemNumber: data.get('itemNumber'), pin: data.get('pin') ?? '', trackUrl: data.get('trackUrl') ?? '',
-        traitSlot: slot ?? Number(data.get('traitSlot')), removeImage: data.has('remove-image')
+        traitSlot, removeImage: data.has('remove-image')
       }, data);
       await refresh();
       go(path);
@@ -56,11 +59,12 @@ export function MemoryForm({ person, memory, slot, run, started, refresh }: {
       </SelectField>}
       {started && original && (original.available || original.openedAt) && original.kind !== kind && <small>При смене способа открытия прежнее открытие будет сброшено.</small>}
       {kind === 'music' && <>
-        {!slot && <SelectField label="Черта персонажа" name="traitSlot" defaultValue={original?.traitSlot ?? 1}>
+        {!slot && <SelectField label="Черта персонажа" name="traitSlot" value={traitSlot} onChange={event => setTraitSlot(Number(event.target.value))}>
           <NativeSelectOption value="1">{baseTrait(person, 1) || 'Первая черта'}</NativeSelectOption>
           <NativeSelectOption value="2">{baseTrait(person, 2) || 'Вторая черта'}</NativeSelectOption>
         </SelectField>}
-        <Field label="Ссылка на песню" type="url" name="trackUrl" defaultValue={original?.trackUrl ?? ''} maxLength={2048} />
+        <Field key={original?.kind === 'music' ? original.id : traitSlot} label="Ссылка на песню" type="url" name="trackUrl"
+          defaultValue={trackUrl ?? ''} maxLength={2048} />
         <Field label={original?.audioFile ? 'Заменить аудиофайл' : 'Аудиофайл для подборки'} type="file" name="audio" accept=".mp3,.m4a,.aac,.wav" />
         <small>Ссылку и аудиофайл можно добавить позже. Форматы MP3, M4A, AAC или WAV, до 40 МиБ.</small>
         {!started && original?.audioFile && !original.trackUrl && <small>Чтобы удалить только аудиофайл, сначала сохраните ссылку на песню.</small>}

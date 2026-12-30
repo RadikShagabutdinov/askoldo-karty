@@ -405,6 +405,10 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
   await request(openItem, 429, cookies[0], { run, pin: '2468' });
   await request(reset, 401, cookies[0], { run });
   await request(reset, 400, master, {});
+  const associationPath = player + '/entries/free/' + free + '/music-associations';
+  const current = (await card(cookies[0])).entries.find((entry: Entry) => entry.id === free).musicAssociations;
+  await request(associationPath, 200, cookies[0], { ...current, run,
+    associationUrl1: 'https://example.org/player', associationUrl2: 'https://example.org/second' });
   const beforeReset = await draft();
   const [firstReset, repeatedReset] = await Promise.all([
     request(reset, 200, master, { run }), request(reset, 200, master, { run })
@@ -416,7 +420,8 @@ export async function checkMediaContract(app: Pick<ReturnType<typeof createApp>,
     ...beforeReset, serverNow: waiting.serverNow, startedAt: null, run: nextRun, introductionLocked: true,
     videoTask: { ...beforeReset.videoTask, locked: false, opened: false, manual: false },
     people: beforeReset.people.map((person: { nextBaseId: string | null }) => ({
-      ...person, nextOpenAt: null, memoryComplete: false, baseFixed: false, baseId: person.nextBaseId
+      ...person, nextOpenAt: null, memoryComplete: false, baseFixed: false, baseId: person.nextBaseId,
+      associationUrl1: null, associationUrl2: null, associationVersion: 1
     })),
     memories: beforeReset.memories.map((m: Entry) => ({ ...m, openedAt: null, playerOpenedAt: null, viewedAt: null, openable: false,
       available: beforeReset.memories.find((candidate: Entry) => candidate.characterId === m.characterId && candidate.kind === 'free')?.id === m.id })),

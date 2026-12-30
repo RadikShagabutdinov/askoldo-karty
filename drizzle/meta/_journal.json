@@ -141,6 +141,13 @@
       "when": 1798606705818,
       "tag": "0019_watery_zombie",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798652594138,
+      "tag": "0020_bent_punisher",
+      "breakpoints": true
     }
   ]
 }

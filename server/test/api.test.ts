@@ -483,7 +483,9 @@ test('Действующий HTTP-контракт', { timeout: 120_000 }, async
     assert.equal(nextOpenAt, null);
     const entries = rest.entries.map(({ openable, openVersion, confirmationPrompt, ...entry }: Record<string, unknown>) => entry);
     assert.deepEqual({ ...rest, entries }, { status: 'started', run: 1, number: '7', qualities: firstQualities, videoTask: null, completionNotice: null, openingWaitMessage: customWaitMessage, entries: [
-      { id: free, kind: 'free', name: 'Мелодия', hint: '', itemNumber: null, body: 'Свободный текст', viewVersion: 1, viewedAt: null },
+      { id: free, kind: 'free', name: 'Мелодия', hint: '', itemNumber: null, body: 'Свободный текст', viewVersion: 1, viewedAt: null,
+        musicAssociations: { trait1: 'Внимательность', trait2: 'Терпение', associationUrl1: null,
+          associationUrl2: null, associationVersion: 1, characterVersion: 2 } },
       { id: item, kind: 'item', name: 'Ключ', hint: 'Под столом', itemNumber: '9', viewedAt: null },
       closedSceneEntry
     ] });
@@ -985,6 +987,32 @@ test('Действующий HTTP-контракт', { timeout: 120_000 }, async
     const chosen = [shared, next, song, object, first, second, event, extra];
     const order = [shared, first, song, object, next, second, event, extra];
     assert.deepEqual(visible(await card()), [first]);
+    const associations = async (id: string, session = cookie) => {
+      const entries = (await card(session)).entries.filter((entry: Entry) => 'musicAssociations' in entry);
+      assert.deepEqual(entries.map((entry: Entry) => entry.id), [id]);
+      return entries[0].musicAssociations;
+    };
+    const send = (id: string, values: object, status = 200, session = cookie) =>
+      request(player + '/entries/free/' + id + '/music-associations', status, { run, ...values }, session);
+    const initialLinks = await associations(first);
+    assert.deepEqual(initialLinks, { trait1: 'Смелость', trait2: 'Покой', associationUrl1: null,
+      associationUrl2: null, associationVersion: 1, characterVersion: 1 });
+    const links = { ...initialLinks, associationUrl1: 'https://example.org/first', associationUrl2: '' };
+    await send(first, links, 401, '');
+    await send(first, links, 404, otherPlayer);
+    await send(next, links, 404);
+    for (const associationUrl2 of ['javascript:alert(1)', 'https://example.org/' + 'a'.repeat(2048)]) {
+      await send(first, { ...links, associationUrl2 }, 400);
+    }
+    const submitted = (await send(first, links)).json;
+    assert.equal(submitted.associationVersion, 2);
+    assert.deepEqual((await send(first, links)).json, submitted);
+    assert.equal((await associations(otherBase, otherPlayer)).associationUrl1, null);
+    await post(draft + '/characters', { id: owner, number: '81', version: 1, code: '', trait1: 'Отвага', trait2: 'Покой' });
+    await send(first, { ...submitted, associationUrl2: 'http://example.org/second' }, 409);
+    const renamedLinks = await associations(first);
+    assert.equal(renamedLinks.trait1, 'Отвага');
+    assert.equal(renamedLinks.associationUrl1, links.associationUrl1);
     const competing = [chosen, order].map(list => app.request(orderPath, {
       method: 'POST', headers: { Cookie: masterCookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ run, ...change(original, list) })
@@ -993,6 +1021,8 @@ test('Действующий HTTP-контракт', { timeout: 120_000 }, async
     assert.deepEqual(saved.map(response => response.status).sort(), [200, 409]);
     if (saved[0].status === 409) await post(orderPath, change(order, chosen));
     assert.deepEqual(visible(await card()), [next]);
+    assert.deepEqual(await associations(next), renamedLinks);
+    await send(first, renamedLinks, 404);
     await request(viewPath('free', next), 204, { run, version: 1 }, cookie);
     await post(orderPath, change(chosen, order));
     assert.deepEqual(visible(await card(await login('81'))), [next]);
@@ -1018,6 +1048,17 @@ test('Действующий HTTP-контракт', { timeout: 120_000 }, async
     await post(pause, { run: run + 1, pauseMinutes: 0 }, 409);
     await setPause(2);
     await post(draft + '/start', {});
+    const secondUrl = 'http://example.org/second';
+    const updatedLinks = (await send(next, { ...renamedLinks, associationUrl2: secondUrl })).json;
+    await send(next, { ...renamedLinks, associationUrl2: 'https://example.org/stale' }, 409);
+    assert.deepEqual(await associations(next, await login('81')), updatedLinks);
+    const cleared = (await send(next, { ...updatedLinks, associationUrl1: '' })).json;
+    assert.equal(cleared.associationUrl1, null);
+    assert.equal(cleared.associationUrl2, secondUrl);
+    await send(otherBase, { ...initialLinks, associationUrl1: 'https://example.org/other', associationUrl2: '' }, 200, otherPlayer);
+    const players = (await readDraft()).people;
+    assert.equal(players.find((p: { id: string }) => p.id === owner).associationUrl2, secondUrl);
+    assert.equal(players.find((p: { id: string }) => p.id === neighbor).associationUrl1, 'https://example.org/other');
     await post(otherPath + '/order', change([shared, second, otherBase, otherNext], [otherNext, shared, otherBase, second]));
     assert.deepEqual(visible(await card(otherPlayer)), [otherBase]);
     await openRequest('scene', shared, 1, 409);
@@ -1118,6 +1159,8 @@ test('Действующий HTTP-контракт', { timeout: 120_000 }, async
     const finalOrder = [object, event, extra, song, first, second, next, shared];
     assert.deepEqual(ids(await card(), () => true), finalOrder);
     assert.deepEqual(visible(await card()), finalOrder.filter(id => [extra, song, next, opened].includes(id)));
+    assert.deepEqual(await associations(next), cleared);
+    await send(extra, cleared, 404);
     await post(path, { id: next, version: 1, kind: 'confirmation', name: 'Событие', confirmationPrompt: 'Слышал?', hint: '', body: 'Текст', pin: '' });
     assert.deepEqual(visible(await card()), finalOrder.filter(id => [extra, song, opened].includes(id)));
     await post(draft + '/reset', {});
@@ -1128,6 +1171,9 @@ test('Действующий HTTP-контракт', { timeout: 120_000 }, async
     assert.deepEqual(ids(await card(), () => true), finalOrder);
     assert.deepEqual(visible(await card()), [extra]);
     assert.deepEqual(visible(await card(otherPlayer)), [otherNext]);
+    assert.equal((await associations(extra)).associationUrl2, null);
+    assert.equal((await associations(otherNext, otherPlayer)).associationUrl1, null);
+    await send(extra, links, 409);
     await request(orderPath, 409, { run, ...change(finalOrder, moved) }, masterCookie);
   });
 

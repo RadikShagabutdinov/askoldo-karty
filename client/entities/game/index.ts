@@ -1,4 +1,4 @@
-export { baseTrait, type Character, type Quality } from './model/character';
+export { baseTrait, type Character, type MusicAssociations, type Quality } from './model/character';
 export { entryKey, entryTitle, requiresConfirmation, type EditableEntry, type Memory, type PlayerEntry } from './model/memory';
 export { characterEntries, type Card, type CompletionMessage, type Draft, type Member, type Party, type Scene, type VideoTask, type PlayerVideoTask } from './model/party';
 export { Availability } from './ui/availability';
@@ -6,5 +6,5 @@ export { memoryProgress, MemoryProgress } from './ui/memory-progress';
 export { PinField } from './ui/pin-field';
 export { PlayerCodeField } from './ui/player-code-field';
 export { masterPartyApi, masterRequest, masterSessionEnded } from './api/master';
-export { acknowledgeCompletion, loadLoginNumbers, loadPlayerCard, loginPlayer, logoutPlayer, openEntry, openItem, playerApi, PlayerConnectionError, PlayerMemoryWaitError, uploadVideo, viewEntry } from './api/player';
+export { acknowledgeCompletion, loadLoginNumbers, loadPlayerCard, loginPlayer, logoutPlayer, openEntry, openItem, playerApi, PlayerConflictError, PlayerConnectionError, PlayerMemoryWaitError, saveMusicAssociations, uploadVideo, viewEntry } from './api/player';
 export { MemoryImage } from './ui/memory-image';

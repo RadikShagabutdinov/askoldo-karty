@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { ApiError, field, form, invalid, readVersion, uuid, uuidPattern } from '@server/shared/http';
+import { ApiError, field, form, invalid, readTrackUrl, readVersion, uuid, uuidPattern } from '@server/shared/http';
+import { saveMusicAssociations } from './music-associations';
 import type { PartyContext } from '@server/shared/http/party-context';
 import { readRun } from '@server/shared/http/party-run';
 import { db } from '@server/shared/db';
@@ -124,6 +125,17 @@ export const playerGameplayRoutes = new Hono<PartyContext>()
     if (!token) throw new ApiError(401, 'Войдите в партию.');
     await acknowledgeCompletion(c.get('partyId'), token, readRun((await form(c)).run));
     return c.body(null, 204);
+  })
+  .post('/entries/free/:id/music-associations', bodyLimit({ maxSize: 32768 }), async c => {
+    const token = readPlayerToken(c);
+    if (!token) throw new ApiError(401, 'Войдите в партию.');
+    const body = await form(c);
+    return c.json(await saveMusicAssociations(c.get('partyId'), token, uuid(c.req.param('id')), {
+      run: readRun(body.run), characterVersion: readVersion(body.characterVersion),
+      associationVersion: readVersion(body.associationVersion),
+      associationUrl1: body.associationUrl1 === null ? null : readTrackUrl(body.associationUrl1),
+      associationUrl2: body.associationUrl2 === null ? null : readTrackUrl(body.associationUrl2)
+    }));
   })
   .post('/entries/:kind/:id/view', bodyLimit({ maxSize: 4096 }), async c => {
     const token = readPlayerToken(c);

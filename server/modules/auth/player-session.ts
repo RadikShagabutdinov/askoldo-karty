@@ -56,7 +56,9 @@ export async function loginPlayer(partyId: string, rawNumber: string, code: stri
 
 export function playerCharacterQuery(tx: Transaction, token: string, partyId: string) {
   return tx.select({ id: characters.id, number: characters.number, trait1: characters.trait1,
-    trait2: characters.trait2, memoryComplete, completionMessageRead: characters.completionMessageRead,
+    trait2: characters.trait2, characterVersion: characters.version,
+    associationUrl1: characters.associationUrl1, associationUrl2: characters.associationUrl2,
+    associationVersion: characters.associationVersion, memoryComplete, completionMessageRead: characters.completionMessageRead,
     completionMessage: parties.completionMessage, openingWaitMessage: parties.openingWaitMessage,
     startedAt: parties.startedAt, run: parties.run,
     pauseMinutes: parties.pauseMinutes, lastMemoryOpenedAt: characters.lastMemoryOpenedAt }).from(playerSessions)

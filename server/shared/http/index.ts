@@ -36,6 +36,15 @@ export function digits(value: unknown, label: string) {
   return number;
 }
 
+export function readTrackUrl(value: unknown) {
+  const url = field(value, 'Ссылка на песню', false, 2048).trim();
+  if (!url) return null;
+  if (!URL.canParse(url) || !['https:', 'http:'].includes(new URL(url).protocol)) {
+    invalid('Укажите ссылку HTTP или HTTPS.');
+  }
+  return url;
+}
+
 export function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('Проверьте данные формы.');
   return value as Record<string, unknown>;

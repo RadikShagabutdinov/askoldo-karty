@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { isValidPlayerCode } from '@server/shared/codes';
 import { db } from '@server/shared/db';
-import { digits, field, form, invalid, object, readVersion, uuid } from '@server/shared/http';
+import { digits, field, form, invalid, object, readTrackUrl, readVersion, uuid } from '@server/shared/http';
 import type { PartyContext } from '@server/shared/http/party-context';
 import { readRun } from '@server/shared/http/party-run';
 import { readImage } from '@server/shared/media/read-image';
@@ -85,8 +85,7 @@ export const partyPreparationRoutes = new Hono<PartyContext>()
     if ([...files.keys()].some(key => key !== 'image' && !(key === 'audio' && kind === 'music'))) invalid('Проверьте тип вложения.');
     const traitSlot = kind === 'music' ? Number(body.traitSlot) : null;
     if (kind === 'music' && traitSlot !== 1 && traitSlot !== 2) invalid('Выберите черту персонажа.');
-    const trackUrl = kind === 'music' ? field(body.trackUrl ?? '', 'Ссылка на песню', false, 2048).trim() || null : null;
-    if (trackUrl && (!URL.canParse(trackUrl) || !['https:', 'http:'].includes(new URL(trackUrl).protocol))) invalid('Укажите ссылку HTTP или HTTPS.');
+    const trackUrl = kind === 'music' ? readTrackUrl(body.trackUrl ?? '') : null;
     const name = field(body.name, 'Название', true, 256).trim();
     const hint = field(body.hint, 'Подсказка');
     let confirmationPrompt: string | undefined = '';

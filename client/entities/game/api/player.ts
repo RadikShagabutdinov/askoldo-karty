@@ -1,11 +1,13 @@
 import { requestHttp } from '@/shared/api';
 import type { Card } from '@/entities/game/model/party';
+import type { MusicAssociations } from '@/entities/game/model/character';
 import { requiresConfirmation, type PlayerEntry } from '@/entities/game/model/memory';
 
 export const playerApi = '/api/player';
 
 export class PlayerConnectionError extends Error {}
 export class PlayerMemoryWaitError extends Error {}
+export class PlayerConflictError extends Error {}
 
 async function playerRequest<T>(path: string, body?: Record<string, unknown>): Promise<T> {
   let response: Response;
@@ -21,6 +23,7 @@ async function playerRequest<T>(path: string, body?: Record<string, unknown>): P
     throw new PlayerConnectionError(data?.error ?? 'Не удалось получить ответ сервера.');
   }
   if (response.status === 409 && data.code === 'memory_wait') throw new PlayerMemoryWaitError(data.error);
+  if (response.status === 409) throw new PlayerConflictError(data.error);
   if (!response.ok) throw new Error(data.error ?? 'Не удалось получить ответ сервера.');
   return data;
 }
@@ -57,6 +60,13 @@ export function viewEntry(kind: PlayerEntry['kind'], entryId: string, run: numbe
 
 export function acknowledgeCompletion(run: number) {
   return playerRequest<void>(playerApi + '/completion-message/read', { run });
+}
+
+export function saveMusicAssociations(run: number, entryId: string, values: MusicAssociations) {
+  const { associationVersion, characterVersion, associationUrl1, associationUrl2 } = values;
+  return playerRequest<MusicAssociations>(playerApi + '/entries/free/' + entryId + '/music-associations', {
+    run, associationVersion, characterVersion, associationUrl1, associationUrl2
+  });
 }
 
 // XHR exposes upload progress even when the browser streams the file from disk.

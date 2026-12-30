@@ -4,6 +4,7 @@ import { memoryAccess, nextMemoryOpenAt } from '@server/shared/db/memory-access'
 import { playerCharacterQuery } from '@server/modules/auth';
 import { characterQualities } from '@server/modules/party-preparation';
 import { playerVideoTask } from './video-task';
+import { musicAssociations } from './music-associations';
 
 export function readCard(partyId: string, token: string) {
   return db.transaction(async tx => {
@@ -52,7 +53,8 @@ export function readCard(partyId: string, token: string) {
         ...entries,
         ...assigned.map(({ quality, ...entry }) => ({ ...entry, kind: 'scene' as const, itemNumber: null }))
       ].sort((a, b) => a.position - b.position).map(({ body, image, viewVersion, viewedAt, confirmationPrompt, position, ...entry }) => {
-        if (body !== null) return { ...entry, openable: false, viewedAt, body, viewVersion, ...(image && { image }) };
+        if (body !== null) return { ...entry, openable: false, viewedAt, body, viewVersion, ...(image && { image }),
+          ...(entry.kind === 'free' && entry.id === baseId && { musicAssociations: musicAssociations(person) }) };
         const key = (entry.kind === 'scene' ? 'scene/' : 'memory/') + entry.id;
         const openable = ready.has(key);
         return { ...entry, viewedAt: null, openable, ...(queued.has(key) && { queued: true }),

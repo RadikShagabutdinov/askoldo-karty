@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Availability, MemoryImage, entryTitle, openEntry, playerApi, PlayerConnectionError, PlayerMemoryWaitError, requiresConfirmation, viewEntry, type PlayerEntry } from '@/entities/game';
 import { PinForm } from '@/features/open-item';
 import { Button, Card, Message } from '@/shared/ui';
+import { MusicAssociationForm } from './music-association-form';
 
 function OpenEntryAction({ run, entry, refresh, onWait }: {
   run: number; entry: PlayerEntry; refresh: () => Promise<void>; onWait: (message: string) => void;
@@ -75,7 +76,9 @@ export function PlayerMemoryPage({ run, entry, refresh, onWait }: {
     {entry.kind === 'item' && entry.name && <p>Предмет № {entry.itemNumber}</p>}
     {entry.hint.trim() && <p className="memory-copy">{entry.hint}</p>}
     {available ? <><Card className="memory-body memory-copy">{entry.body || 'Текст пока не добавлен.'}</Card>
-      {entry.image && <MemoryImage src={playerApi + '/images/' + entry.image} />}</>
+      {entry.image && <MemoryImage src={playerApi + '/images/' + entry.image} />}
+      {entry.musicAssociations && <MusicAssociationForm key={entry.id} run={run} entryId={entry.id}
+        saved={entry.musicAssociations} refresh={refresh} />}</>
       : <>
         {!entry.openable && <p>{entry.queued ? 'Воспоминание ждёт своей очереди.'
           : entry.kind === 'music' ? 'Мастер разрешит открыть воспоминание, когда зазвучит песня.'
